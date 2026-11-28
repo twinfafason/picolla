@@ -1,0 +1,29 @@
+# PICOLLA
+
+수많은 순간, 한 장의 추억. 사진 폴더를 고르면 바로 콜라주와 슬라이드쇼를 만드는 Mac 앱입니다.
+
+## 설치 (권장: 한 줄)
+
+**터미널**(응용 프로그램 → 유틸리티 → 터미널)을 열고 아래 한 줄을 붙여 넣은 뒤 Return을 누르세요.
+
+```bash
+curl -fsSL https://github.com/twinfafason/picolla/releases/latest/download/install.sh | bash
+```
+
+최신 버전을 내려받아 응용 프로그램 폴더에 넣고 엽니다. 이 방법은 '그래도 열기' 단계가 필요 없습니다. 같은 줄을 다시 실행하면 새 버전으로 바뀝니다.
+
+## 설치 (DMG)
+
+[PICOLLA.dmg 내려받기](https://github.com/twinfafason/picolla/releases/latest/download/PICOLLA.dmg) → PICOLLA를 Applications로 끌어다 놓기.
+처음 열 때 "확인할 수 없음" 경고가 나오면: 시스템 설정 → 개인정보 보호 및 보안 → 아래쪽 'PICOLLA' 옆 **그래도 열기**. (개인이 만든 앱이라 Apple 공증을 받지 않았습니다. 한 번만 하면 됩니다.)
+
+## 할 수 있는 것
+
+- 레이아웃 8가지: 모자이크, 그리드, 행 맞춤, 열 맞춤, 가운데 강조, 사진 더미, 잡지, 모양(하트·십자가·원·글자)
+- 쓰임새에 맞는 크기: 인스타그램, 스토리, 화면, 사진 인화, A4 인쇄(300dpi)
+- 제목과 작은 글 넣기, 필름 카메라 날짜 각인, 슬라이드쇼 MP4
+- Google Photos 공유 앨범: 브라우저에서 '모두 다운로드'로 받은 zip을 그대로 열면 됩니다
+
+원본 사진은 바꾸거나 지우지 않습니다. 사진은 이 Mac 안에서만 처리하며 앱은 인터넷에 접속하지 않습니다.
+
+요구 사항: macOS 13 이상, Apple 실리콘·인텔 Mac.
