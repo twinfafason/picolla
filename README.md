@@ -4,7 +4,7 @@
 
 ## 설치 (권장)
 
-1. [PICOLLA-설치.zip 내려받기](https://github.com/twinfafason/picolla/releases/latest/download/PICOLLA-설치.zip)
+1. [PICOLLA-install.zip 내려받기](https://github.com/twinfafason/picolla/releases/latest/download/PICOLLA-install.zip)
 2. 받은 폴더에서 **설치.command**를 더블클릭
 3. "파일을 여시겠습니까?" 창에서 **열기** 한 번만 누르면, 자동으로 설치되고 PICOLLA가 열립니다.
 
