@@ -2,15 +2,21 @@
 
 수많은 순간, 한 장의 추억. 사진 폴더를 고르면 바로 콜라주와 슬라이드쇼를 만드는 Mac 앱입니다.
 
-## 설치 (권장: 한 줄)
+## 설치 (권장)
 
-**터미널**(응용 프로그램 → 유틸리티 → 터미널)을 열고 아래 한 줄을 붙여 넣은 뒤 Return을 누르세요.
+1. [PICOLLA-설치.zip 내려받기](https://github.com/twinfafason/picolla/releases/latest/download/PICOLLA-설치.zip)
+2. 받은 폴더에서 **설치.command**를 더블클릭
+3. "파일을 여시겠습니까?" 창에서 **열기** 한 번만 누르면, 자동으로 설치되고 PICOLLA가 열립니다.
+
+비밀번호도, 터미널에 타이핑할 것도 없습니다. 같은 파일을 다시 더블클릭하면 새 버전으로 바뀝니다.
+
+## 설치 (터미널 한 줄)
+
+터미널에 익숙하시면 이 한 줄도 됩니다.
 
 ```bash
 curl -fsSL https://github.com/twinfafason/picolla/releases/latest/download/install.sh | bash
 ```
-
-최신 버전을 내려받아 응용 프로그램 폴더에 넣고 엽니다. 이 방법은 '그래도 열기' 단계가 필요 없습니다. 같은 줄을 다시 실행하면 새 버전으로 바뀝니다.
 
 ## 설치 (DMG)
 
@@ -28,7 +34,3 @@ curl -fsSL https://github.com/twinfafason/picolla/releases/latest/download/insta
 원본 사진은 바꾸거나 지우지 않습니다. 사진은 이 Mac 안에서만 처리하며 앱은 인터넷에 접속하지 않습니다.
 
 요구 사항: macOS 13 이상, Apple 실리콘·인텔 Mac.
-
-## 이용 허락
-
-MIT 라이선스입니다. 누구나 자유롭게 쓰고, 고쳐 쓰고, 나눠 줄 수 있습니다. 전문은 `LICENSE` 파일을 보세요.
