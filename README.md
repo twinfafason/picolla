@@ -28,3 +28,7 @@ curl -fsSL https://github.com/twinfafason/picolla/releases/latest/download/insta
 원본 사진은 바꾸거나 지우지 않습니다. 사진은 이 Mac 안에서만 처리하며 앱은 인터넷에 접속하지 않습니다.
 
 요구 사항: macOS 13 이상, Apple 실리콘·인텔 Mac.
+
+## 이용 허락
+
+MIT 라이선스입니다. 누구나 자유롭게 쓰고, 고쳐 쓰고, 나눠 줄 수 있습니다. 전문은 `LICENSE` 파일을 보세요.
