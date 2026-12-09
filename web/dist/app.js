@@ -665,7 +665,7 @@ preview.onclick = event => {
 /* ── 돋보기 루페 ── */
 const loupe = element('loupe')
 const loupeView = element('loupe-view')
-const loupeCtx = loupeView.getContext('2d')
+const loupeCtx = loupeView ? loupeView.getContext('2d') : null
 const loupeLabel = element('loupe-label')
 const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)')
 let loupeTarget = null
@@ -676,6 +676,7 @@ let loupeActive = false
 let loupeRadius = 100
 
 function paintLoupe(tile, fx, fy) {
+  if (!loupeCtx) return
   const size = loupeView.width
   const { img } = tile.photo
   loupeCtx.clearRect(0, 0, size, size)
@@ -737,6 +738,7 @@ function stepLoupe() {
 }
 
 function showLoupe(event) {
+  if (!loupe) return
   if (!loupeActive) {
     loupeActive = true
     loupeRadius = (loupe.offsetWidth || 200) / 2
@@ -759,7 +761,7 @@ function showLoupe(event) {
 }
 
 function hideLoupe() {
-  if (!loupeActive) return
+  if (!loupe || !loupeActive) return
   loupeActive = false
   cancelAnimationFrame(loupeFrame)
   loupeFrame = 0
@@ -768,7 +770,7 @@ function hideLoupe() {
 }
 
 function moveLoupe(event) {
-  if (slideMode || preview.hidden || !previewTiles.length) { hideLoupe(); return }
+  if (!loupe || slideMode || preview.hidden || !previewTiles.length) { hideLoupe(); return }
   const hit = tileFromPoint(event.clientX, event.clientY)
   if (!hit) { hideLoupe(); return }
   paintLoupe(hit.tile, hit.fx, hit.fy)
@@ -777,12 +779,14 @@ function moveLoupe(event) {
   showLoupe(event)
 }
 
-preview.addEventListener('pointermove', moveLoupe, { passive: true })
-preview.addEventListener('pointerdown', moveLoupe, { passive: true })
-preview.addEventListener('pointerleave', hideLoupe)
-preview.addEventListener('pointercancel', hideLoupe)
-preview.addEventListener('pointerup', event => { if (event.pointerType !== 'mouse') hideLoupe() })
-window.addEventListener('blur', hideLoupe)
+if (loupe) {
+  preview.addEventListener('pointermove', moveLoupe, { passive: true })
+  preview.addEventListener('pointerdown', moveLoupe, { passive: true })
+  preview.addEventListener('pointerleave', hideLoupe)
+  preview.addEventListener('pointercancel', hideLoupe)
+  preview.addEventListener('pointerup', event => { if (event.pointerType !== 'mouse') hideLoupe() })
+  window.addEventListener('blur', hideLoupe)
+}
 for (const [id, key] of [['crop-x','cropX'],['crop-y','cropY']]) {
   element(id).oninput = () => {
     if (!selectedPhoto) return
