@@ -1,7 +1,7 @@
 /* PICOLLA — hero motion: pointer parallax on the glass ribbon.
    Everything degrades to a still hero when motion is reduced. */
 (() => {
-  const hero = document.getElementById('welcome')
+  const hero = document.querySelector('.hero')
   if (!hero) return
 
   const reduce = window.matchMedia('(prefers-reduced-motion: reduce)')
@@ -24,10 +24,13 @@
 
   const onMove = event => {
     if (reduce.matches || !fine.matches) return
-    targetX = (event.clientX / window.innerWidth - 0.5) * 2
-    targetY = (event.clientY / window.innerHeight - 0.5) * 2
-    hero.style.setProperty('--gx', ((event.clientX / window.innerWidth) * 100).toFixed(1) + '%')
-    hero.style.setProperty('--gy', ((event.clientY / window.innerHeight) * 100).toFixed(1) + '%')
+    const bounds = hero.getBoundingClientRect()
+    const x = (event.clientX - bounds.left) / Math.max(1, bounds.width)
+    const y = (event.clientY - bounds.top) / Math.max(1, bounds.height)
+    targetX = (x - 0.5) * 2
+    targetY = (y - 0.5) * 2
+    hero.style.setProperty('--gx', (x * 100).toFixed(1) + '%')
+    hero.style.setProperty('--gy', (y * 100).toFixed(1) + '%')
     kick()
   }
 

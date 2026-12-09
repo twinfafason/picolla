@@ -515,8 +515,18 @@ function draw(canvas, maxSide, composition) {
   ctx.textBaseline = 'middle'
   if (letterMask) {
     ctx.globalCompositeOperation = 'destination-in'
-    ctx.font = `900 ${Math.min(w, photoHeight) * .87}px system-ui`
-    ctx.fillText(element('letter').value.trim() || 'P', w / 2, photoHeight / 2, w * .9)
+    const letter = element('letter').value.trim() || 'P'
+    const ink = size => {
+      ctx.font = `900 ${size}px system-ui`
+      const box = ctx.measureText(letter)
+      return { width: box.width || size, height: (box.actualBoundingBoxAscent || 0) + (box.actualBoundingBoxDescent || 0) || size,
+        ascent: box.actualBoundingBoxAscent || 0, descent: box.actualBoundingBoxDescent || 0 }
+    }
+    let size = Math.min(w, photoHeight) * .87
+    const first = ink(size)
+    size *= Math.min(1, w * .88 / first.width, photoHeight * .88 / first.height)
+    const fitted = ink(size)
+    ctx.fillText(letter, w / 2, photoHeight / 2 + (fitted.ascent - fitted.descent) / 2)
   }
   ctx.globalCompositeOperation = 'destination-over'
   ctx.fillStyle = background
@@ -1066,9 +1076,7 @@ const folderDialog = element('folder-dialog')
 function openImportOptions() { folderDialog.showModal() }
 element('start').onclick = element('open-folder').onclick = () => openImportOptions()
 const sampleFiles = ['coast', 'street', 'market', 'sea']
-element('demo').hidden = location.protocol === 'file:'
-element('demo').onclick = async () => {
-  if (loading) return
+async function loadSamples() {
   const scan = sampleFiles.map(name => ({
     path: '',
     read: async () => {
@@ -1078,6 +1086,26 @@ element('demo').onclick = async () => {
     }
   }))
   await addPhotos([], [{name:'이탈리아 여행', scan}], true)
+}
+window.picollaStartWithLayout = async ({ mode, shape, letter } = {}) => {
+  if (loading || !mode) return
+  await loadSamples()
+  if (!photos.length) return
+  element('layout').value = mode
+  if (mode === 'shape') {
+    element('shape').value = shape || 'heart'
+    if (letter) element('letter').value = letter
+    element('title').value = ''
+  } else {
+    element('title').value = compositionTitle({ mode })
+  }
+  enterEditor()
+  commit()
+}
+element('demo').hidden = location.protocol === 'file:'
+element('demo').onclick = async () => {
+  if (loading) return
+  await loadSamples()
 }
 const macImport = element('mac-import')
 macImport.hidden = !navigator.platform.startsWith('Mac') || navigator.maxTouchPoints > 1

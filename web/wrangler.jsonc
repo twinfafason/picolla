@@ -1,8 +1,8 @@
 {
   "name": "picolla",
+  "main": "./src/index.js",
   "compatibility_date": "2026-12-09",
   "workers_dev": true,
-  "assets": {
-    "directory": "./dist"
-  }
+  "assets": { "directory": "./dist", "binding": "ASSETS" },
+  "kv_namespaces": [{ "binding": "GALLERY", "id": "036a0dd0a44b4875b6976c0720304a03" }]
 }

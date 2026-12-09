@@ -1,27 +1,30 @@
 <!doctype html>
 <html lang="ko"><head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="description" content="내 사진으로 구도를 비교하고 콜라주를 만들어 보세요.">
+<meta name="description" content="사진 폴더 하나면, 500장이 한 장의 화보가 됩니다. 수백 장을 한 장으로 담는 사진 콜라주.">
 <meta name="theme-color" content="#0F0D0B">
-<title>PICOLLA — 사진 콜라주</title>
+<title>PICOLLA — 사진 폴더 하나로, 한 장의 화보</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' fill='%230F0D0B'/%3E%3Ctext x='16' y='23' text-anchor='middle' font-family='Georgia,serif' font-size='20' fill='%23D2B486'%3EP%3C/text%3E%3C/svg%3E">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,400;0,500;0,600;1,400&family=Noto+Serif+KR:wght@300;400;600&display=swap">
-<link rel="stylesheet" href="style.css?v=23">
-<script src="app.js?v=13" defer></script>
-<script src="motion.js?v=1" defer></script></head>
+<link rel="stylesheet" href="style.css?v=24">
+<script src="app.js?v=14" defer></script>
+<script src="motion.js?v=2" defer></script>
+<script src="showcase.js?v=2" defer></script></head>
 <body data-view="welcome">
 <header class="mast"><strong class="brand">PICOLLA</strong>
 <nav aria-label="작업 메뉴"><button id="open-folder" class="quiet">폴더 열기</button></nav></header>
 <main id="stage">
 <section id="welcome">
+
+<div class="hero">
 <div class="wordmark" aria-hidden="true">PICOLLA</div>
 <div class="spotlight" aria-hidden="true"></div>
 
 <div class="hero-copy">
 <p class="kicker">Curated in Seconds</p>
 <h1>수많은 순간,<br><span>한 권의 화보.</span></h1>
-<p class="lede">사진 폴더를 열어, 나만의 화보를 만드세요.</p>
+<p class="lede">사진 폴더 하나면, 500장이 한 장의 화보가 됩니다.</p>
 </div>
 
 <figure class="ribbon" aria-label="이탈리아 여행 사진 네 장으로 만든 예시">
@@ -49,7 +52,145 @@
 <button class="linkish" id="pick">사진 고르기<span class="arrow" aria-hidden="true">→</span></button>
 <button class="linkish" id="demo">예시로 해보기</button>
 </div>
+</div>
+
+<div class="band" data-reveal>
+<p><strong>500장</strong> <span>한 번에 담습니다</span></p>
+<p><strong>12가지</strong> <span>구도로 담습니다</span></p>
+<p><strong>1장</strong> <span>으로 남깁니다</span></p>
+</div>
+
+<section class="uses" id="uses" aria-labelledby="uses-title">
+<header class="uses-head" data-reveal>
+<p class="eyebrow">이런 걸 만듭니다</p>
+<h2 id="uses-title">같은 폴더에서, 장면마다<br>다른 한 장이 나옵니다.</h2>
+</header>
+
+<article class="use" data-reveal>
+<figure class="use-art"><img src="showcase/use-retreat.jpg" alt="촛불과 기도하는 손, 새벽 산행 사진으로 십자가 모양을 채운 콜라주" loading="lazy" width="1600" height="1067"><figcaption>모양 · 십자가</figcaption></figure>
+<div class="use-text">
+<p class="use-kicker">수련회</p>
+<h3>닷새의 사진이, 십자가 한 장이 됩니다.</h3>
+
+<button class="use-go" data-layout="shape" data-shape="cross">이 구도로 시작 <span aria-hidden="true">→</span></button>
+</div>
+</article>
+
+<article class="use use--flip" data-reveal>
+<figure class="use-art"><img src="showcase/use-wedding.jpg" alt="부케와 반지, 서약 노트 사진으로 하트 모양을 채운 콜라주" loading="lazy" width="1600" height="1067"><figcaption>모양 · 하트</figcaption></figure>
+<div class="use-text">
+<p class="use-kicker">결혼식</p>
+<h3>하객 모두의 얼굴이 하트 안에 모입니다.</h3>
+
+<button class="use-go" data-layout="shape" data-shape="heart">이 구도로 시작 <span aria-hidden="true">→</span></button>
+</div>
+</article>
+
+<article class="use" data-reveal>
+<figure class="use-art"><img src="showcase/use-grad.jpg" alt="졸업식 사진에 졸업이라는 글자를 새긴 콜라주" loading="lazy" width="1600" height="1067"><figcaption>모양 · 글자</figcaption></figure>
+<div class="use-text">
+<p class="use-kicker">졸업·수료</p>
+<h3>학년 이름을 글자로 새깁니다.</h3>
+
+<button class="use-go" data-layout="shape" data-shape="letter" data-letter="졸업">이 구도로 시작 <span aria-hidden="true">→</span></button>
+</div>
+</article>
+
+<article class="use use--flip" data-reveal>
+<figure class="use-art"><img src="showcase/use-family.jpg" alt="여행 사진 일곱 장을 액자에 담은 전시 포스터" loading="lazy" width="1600" height="1067"><figcaption>전시 포스터</figcaption></figure>
+<div class="use-text">
+<p class="use-kicker">가족여행</p>
+<h3>돌아온 뒤에, 여행기를 한 장으로.</h3>
+
+<button class="use-go" data-layout="exhibition">이 구도로 시작 <span aria-hidden="true">→</span></button>
+</div>
+</article>
+
+<article class="use" data-reveal>
+<figure class="use-art"><img src="showcase/use-team.jpg" alt="단체 사진 여섯 장을 필름 한 롤처럼 이어 붙인 콜라주" loading="lazy" width="1600" height="1067"><figcaption>35mm 필름 시트</figcaption></figure>
+<div class="use-text">
+<p class="use-kicker">팀·동아리</p>
+<h3>한 학기를 필름 한 롤처럼.</h3>
+
+<button class="use-go" data-layout="contactsheet">이 구도로 시작 <span aria-hidden="true">→</span></button>
+</div>
+</article>
+
+<article class="use use--flip" data-reveal>
+<figure class="use-art"><img src="showcase/use-child.jpg" alt="아이의 손과 연 사진을 벽에 걸린 작품처럼 늘어놓은 콜라주" loading="lazy" width="1600" height="1067"><figcaption>갤러리 월</figcaption></figure>
+<div class="use-text">
+<p class="use-kicker">아이의 일 년</p>
+<h3>매일 찍은 사진이 한 장의 벽이 됩니다.</h3>
+
+<button class="use-go" data-layout="wall">이 구도로 시작 <span aria-hidden="true">→</span></button>
+</div>
+</article>
 </section>
+
+<section class="layouts" aria-labelledby="layouts-title">
+<header data-reveal>
+<h2 id="layouts-title">구도 열두 가지</h2>
+<p>사진 수와 분위기에 맞춰 고르세요.</p>
+</header>
+<ul class="strip" aria-label="구도 열두 가지">
+<li><button data-layout="mosaic"><img src="showcase/layout-mosaic.jpg" alt="큰 사진 구도 예시" loading="lazy" width="900" height="675"><span>큰 사진</span></button></li>
+<li><button data-layout="grid"><img src="showcase/layout-grid.jpg" alt="그리드 구도 예시" loading="lazy" width="900" height="675"><span>그리드</span></button></li>
+<li><button data-layout="rows"><img src="showcase/layout-rows.jpg" alt="행 맞춤 구도 예시" loading="lazy" width="900" height="675"><span>행 맞춤</span></button></li>
+<li><button data-layout="columns"><img src="showcase/layout-columns.jpg" alt="열 맞춤 구도 예시" loading="lazy" width="900" height="675"><span>열 맞춤</span></button></li>
+<li><button data-layout="focus"><img src="showcase/layout-focus.jpg" alt="가운데 강조 구도 예시" loading="lazy" width="900" height="675"><span>가운데 강조</span></button></li>
+<li><button data-layout="stack"><img src="showcase/layout-stack.jpg" alt="사진 더미 구도 예시" loading="lazy" width="900" height="675"><span>사진 더미</span></button></li>
+<li><button data-layout="magazine"><img src="showcase/layout-magazine.jpg" alt="잡지 구도 예시" loading="lazy" width="900" height="675"><span>잡지</span></button></li>
+<li><button data-layout="shape" data-shape="heart"><img src="showcase/layout-shape.jpg" alt="모양 구도 예시" loading="lazy" width="900" height="675"><span>모양</span></button></li>
+<li><button data-layout="wall"><img src="showcase/layout-wall.jpg" alt="갤러리 월 구도 예시" loading="lazy" width="900" height="675"><span>갤러리 월</span></button></li>
+<li><button data-layout="photomosaic"><img src="showcase/layout-photomosaic.jpg" alt="사진 모자이크 구도 예시" loading="lazy" width="900" height="675"><span>사진 모자이크</span></button></li>
+<li><button data-layout="exhibition"><img src="showcase/layout-exhibition.jpg" alt="전시 포스터 구도 예시" loading="lazy" width="900" height="675"><span>전시 포스터</span></button></li>
+<li><button data-layout="contactsheet"><img src="showcase/layout-contactsheet.jpg" alt="35mm 필름 시트 구도 예시" loading="lazy" width="900" height="675"><span>35mm 필름 시트</span></button></li>
+</ul>
+</section>
+
+<section class="gallery" id="gallery" aria-labelledby="gallery-title">
+<header data-reveal>
+<p class="eyebrow">자랑 갤러리</p>
+<h2 id="gallery-title">사람들이 만든 것</h2>
+<p class="sect-note">올린 작품은 확인을 거쳐 걸립니다.</p>
+</header>
+<div class="gallery-grid" id="gallery-grid"></div>
+<p class="gallery-empty" id="gallery-empty" hidden>아직 걸린 작품이 없습니다. 첫 번째로 걸어 보세요.</p>
+<button class="outline" id="share-open">내 작품 자랑하기 <span aria-hidden="true">→</span></button>
+</section>
+
+<section class="maker" aria-labelledby="maker-title">
+<div class="maker-inner" data-reveal>
+<p class="eyebrow">만든 사람</p>
+<h2 id="maker-title" class="sr-only">만든 사람</h2>
+<p class="maker-copy">PICOLLA는 손희선이 만들었습니다. 교회 행사 사진을 정리하다가, 수백 장을 한 장으로 남기고 싶어서 시작했습니다.</p>
+<div class="maker-row">
+<button class="clap" id="clap">박수 보내기</button>
+<output id="clap-count" aria-live="polite">—</output>
+</div>
+<form class="note-form" id="note-form">
+<label class="sr-only" for="note-name">이름</label>
+<input id="note-name" name="name" maxlength="20" placeholder="이름 (닉네임)" autocomplete="nickname">
+<label class="sr-only" for="note-text">한마디</label>
+<input id="note-text" name="text" maxlength="80" placeholder="한마디" required>
+<button type="submit" class="linkish">남기기</button>
+</form>
+<p class="note-status" id="note-status" role="status"></p>
+<ul class="note-list" id="note-list"></ul>
+</div>
+</section>
+
+<section class="closing" aria-labelledby="closing-title">
+<h2 id="closing-title" data-reveal>사진 폴더 하나로<br>시작합니다.</h2>
+<button class="pill primary" data-open-folder data-reveal>폴더 열기<span class="arrow" aria-hidden="true">→</span></button>
+</section>
+
+<footer class="site-foot">
+<div><strong>PICOLLA</strong><span>만든 사람 손희선</span></div>
+<p>편집은 브라우저 안에서만 이뤄지고, 자랑하기로 올린 작품만 서버에 저장됩니다.</p>
+</footer>
+</section>
+
 <section id="proofs" hidden aria-labelledby="proof-title">
 <div class="section-head"><div><p class="project-name"></p><h1 id="proof-title" tabindex="-1">어떻게 담을까요?</h1></div></div>
 <div id="proof-list"></div><div class="proof-nav" aria-label="구도 비교"><button id="prev-proof">이전 구도</button><output id="proof-position" aria-live="polite">1 / 6</output><button id="next-proof">다음 구도</button></div></section>
@@ -95,6 +236,24 @@
 <label><input type="checkbox" id="include-nested" checked> 하위 폴더 사진 포함</label>
 <div class="start-actions"><button value="cancel">취소</button><button value="import" class="primary" id="confirm-folder"></button></div>
 </form></dialog>
+<dialog id="share-dialog" aria-labelledby="share-title">
+<form method="dialog" class="share-close"><button aria-label="닫기">×</button></form>
+<h2 id="share-title">내 작품 자랑하기</h2>
+<p class="share-lede">올린 작품은 확인을 거쳐 갤러리에 걸립니다. 사진은 긴 변 2400px로 줄여서 올라갑니다.</p>
+<form id="share-form" class="share-form">
+<label class="share-pick" id="share-pick">
+<span id="share-pick-label">사진 고르기</span>
+<input id="share-file" type="file" accept="image/jpeg,image/png,image/webp" required>
+</label>
+<img id="share-preview" alt="" hidden>
+<label>작품 제목<input id="share-title-input" name="title" maxlength="60" required placeholder="예: 2026 겨울 수련회"></label>
+<label>이름 (닉네임)<input id="share-maker" name="maker" maxlength="30" required placeholder="갤러리에 보일 이름"></label>
+<label>한 줄 설명<input id="share-note" name="note" maxlength="120" placeholder="어떤 사진인지 한 줄로"></label>
+<label class="share-consent"><input id="share-consent" type="checkbox" required> 갤러리에 공개해도 됩니다</label>
+<button type="submit" class="primary" id="share-submit">올리기</button>
+<p class="share-status" id="share-status" role="status"></p>
+</form>
+</dialog>
 <input id="directory" type="file" webkitdirectory multiple hidden>
 
 <input id="files" type="file" accept="image/*" multiple hidden>
