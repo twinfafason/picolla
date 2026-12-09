@@ -250,7 +250,7 @@ dialog .quiet:hover:enabled{color:var(--gold)}
   .hero-copy h1{font-size:clamp(2.15rem,7.4vw,3.1rem)}
   .lede{margin-top:.8rem;max-width:none}
   .ribbon{order:2;width:calc(100% + 2 * clamp(18px,4vw,24px));margin:0 calc(-1 * clamp(18px,4vw,24px));padding:6% 0;align-self:stretch;flex:1 1 auto;min-height:0}
-  .ribbon-track{width:138%;margin-left:-19%;gap:6px;transform:rotate(-11deg)}
+  .ribbon-track{width:112%;margin-left:-6%;gap:8px;transform:rotate(-11deg)}
   .ribbon-glass{inset:2% -4% 6% -4%}
   .ribbon .ghost{display:none}
   .shot{padding:4% 4% 3%}
@@ -296,6 +296,13 @@ dialog .quiet:hover:enabled{color:var(--gold)}
 .inspector #photo-tools label{justify-content:space-between}
 .inspector #photo-tools button{font-size:.86rem;padding:.36rem .6rem}
 .proof-nav{display:none}
+@media(max-width:520px){
+  #welcome{gap:12px;padding-top:22px}
+  .ribbon-track{width:136%;margin-left:-17%;gap:6px;transform:rotate(-10deg)}
+  .shot{padding:3.5% 3.5% 3%}
+  .shot figcaption{letter-spacing:.14em;font-size:6.5px}
+  .hero-copy h1{font-size:clamp(2rem,8.4vw,2.6rem)}
+}
 @media(max-width:600px){
   #proof-list{display:block;padding-bottom:.6rem}
   .proof{display:none}
