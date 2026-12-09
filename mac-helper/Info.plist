@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<plist version="1.0"><dict>
+<key>CFBundleName</key><string>PICOLLA Folder</string>
+<key>CFBundleIdentifier</key><string>app.picolla.folderimport</string>
+<key>CFBundleExecutable</key><string>FolderImport</string>
+<key>CFBundlePackageType</key><string>APPL</string>
+<key>CFBundleVersion</key><string>1</string>
+<key>CFBundleShortVersionString</key><string>1.0</string>
+<key>LSMinimumSystemVersion</key><string>13.0</string>
+<key>NSDownloadsFolderUsageDescription</key><string>선택한 폴더에서 사진을 찾아 콜라주로 엽니다.</string>
+<key>CFBundleURLTypes</key><array><dict><key>CFBundleURLSchemes</key><array><string>picolla-folder</string></array><key>CFBundleURLName</key><string>app.picolla.folderimport</string></dict></array>
+</dict></plist>
