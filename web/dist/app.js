@@ -906,6 +906,20 @@ async function* scanDroppedFolder(directory, path = '') {
   }
 }
 
+const fileReadTimeout = 15000
+const decodeTimeout = 15000
+const loadConcurrency = 5
+
+function withTimeout(task, ms, label) {
+  const promise = Promise.resolve().then(() => task())
+  promise.catch(() => {})
+  let timer
+  const timeout = new Promise((resolve, reject) => {
+    timer = setTimeout(() => reject(new Error(label)), ms)
+  })
+  return Promise.race([promise, timeout]).finally(() => clearTimeout(timer))
+}
+
 async function addPhotos(files, folders = [], sample = false) {
   if (loading) return
   const replacingExample = exampleProject && !sample
@@ -916,17 +930,28 @@ async function addPhotos(files, folders = [], sample = false) {
   const buttons = ['start', 'pick', 'add', 'open-folder', 'demo'].map(element)
   buttons.forEach(button => button.disabled = true)
   refresh()
-  status.textContent = '사진을 불러오는 중…'
   let failed = 0
   let added = 0
   let incomplete = false
   const entries = Array.from(files).filter(isImage).map(file => ({ read: () => file }))
+  let found = entries.length
+  let lastFoundReport = 0
+  const reportFound = force => {
+    const now = Date.now()
+    if (!force && found % 20 && now - lastFoundReport < 120) return
+    lastFoundReport = now
+    status.textContent = `폴더에서 사진 목록을 찾는 중… (${found.toLocaleString('ko-KR')}장 발견)`
+  }
+  if (folders.length) reportFound(true)
+  else status.textContent = '사진을 불러오는 중…'
   for (const folder of folders) {
     folder.counts = new Map()
     try {
       for await (const entry of folder.scan) {
         entries.push({ ...entry, folder })
         folder.counts.set(entry.path, (folder.counts.get(entry.path) || 0) + 1)
+        found++
+        reportFound(false)
       }
     } catch {
       incomplete = true
@@ -936,31 +961,39 @@ async function addPhotos(files, folders = [], sample = false) {
     showFolders(folders)
     for (const folder of folders) folder.counts.clear()
   }
-  for (const { read, path, folder } of entries) {
+  const total = entries.length
+  const loaded = new Array(total)
+  let next = 0
+  let done = 0
+  const progress = () => {
+    status.textContent = `사진을 불러오는 중… (${done.toLocaleString('ko-KR')} / ${total.toLocaleString('ko-KR')}장${failed ? `, ${failed.toLocaleString('ko-KR')}장 건너뜀` : ''})`
+  }
+  if (total) progress()
+  const loadEntry = async index => {
+    const { read, path, folder } = entries[index]
     let source
     try {
-      const file = await read()
-      if (!isImage(file)) continue
+      const file = await withTimeout(read, fileReadTimeout, 'File read timed out')
+      if (!isImage(file)) return
       source = URL.createObjectURL(file)
       const img = new Image()
       img.src = source
-      await img.decode()
+      await withTimeout(() => img.decode(), decodeTimeout, 'Image decode timed out')
       const scale = Math.min(1, 2560 / Math.max(img.naturalWidth, img.naturalHeight))
       const resized = document.createElement('canvas')
       resized.width = Math.max(1, Math.round(img.naturalWidth * scale))
       resized.height = Math.max(1, Math.round(img.naturalHeight * scale))
       resized.getContext('2d').drawImage(img, 0, 0, resized.width, resized.height)
-      const blob = await new Promise(resolve => resized.toBlob(resolve, 'image/webp', .92))
+      const blob = await withTimeout(() => new Promise(resolve => resized.toBlob(resolve, 'image/webp', .92)), decodeTimeout, 'Image encoding timed out')
       if (!blob) throw new Error('Image encoding failed')
       const url = URL.createObjectURL(blob)
       const decoded = new Image()
       decoded.src = url
       try {
-        await decoded.decode()
-        photos.push({ file, img: decoded, url })
+        await withTimeout(() => decoded.decode(), decodeTimeout, 'Image decode timed out')
+        loaded[index] = { file, img: decoded, url }
         added++
         if (folder) folder.counts.set(path, (folder.counts.get(path) || 0) + 1)
-        if (added % 25 === 0) status.textContent = `${added.toLocaleString('ko-KR')}장 불러오는 중…`
       } catch (error) {
         URL.revokeObjectURL(url)
         throw error
@@ -969,8 +1002,15 @@ async function addPhotos(files, folders = [], sample = false) {
       failed++
     } finally {
       if (source) URL.revokeObjectURL(source)
+      done++
+      progress()
     }
   }
+  const workers = Array.from({ length: Math.min(loadConcurrency, total) }, async () => {
+    while (next < total) await loadEntry(next++)
+  })
+  await Promise.all(workers)
+  for (const photo of loaded) if (photo) photos.push(photo)
   loading = false
   buttons.forEach(button => button.disabled = false)
   const result = added ? `사진 ${added.toLocaleString('ko-KR')}장을 불러왔습니다.` : '열 수 있는 사진을 찾지 못했습니다.'
