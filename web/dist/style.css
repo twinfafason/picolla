@@ -154,6 +154,9 @@ h2{font-size:1.02rem;letter-spacing:-.02em}
   background:linear-gradient(152deg,#1E1813,#120F0C);border:1px solid rgba(242,236,225,.10)}
 .proof:nth-child(2) .mount{background:linear-gradient(152deg,#231B15,#14100D)}
 .proof:nth-child(3) .mount{background:linear-gradient(152deg,#1C1712,#100E0B)}
+.proof:nth-child(4) .mount{background:linear-gradient(152deg,#1D1913,#110F0C)}
+.proof:nth-child(5) .mount{background:linear-gradient(152deg,#221C16,#13100D)}
+.proof:nth-child(6) .mount{background:linear-gradient(152deg,#1B1712,#0F0D0A)}
 .proof canvas{max-width:100%;max-height:100%;object-fit:contain;height:auto;box-shadow:0 18px 40px -20px #000}
 .proof strong{display:block;font:500 clamp(1.2rem,1.7vw,1.6rem)/1.4 var(--serif);letter-spacing:-.03em;margin-top:14px;color:var(--ivory)}
 .proof small{display:block;font-size:.88rem;font-weight:400;color:var(--muted);margin-top:3px}
@@ -213,6 +216,15 @@ input[type="checkbox"]{accent-color:var(--gold)}
 .moods button[aria-pressed="true"],#uncrop[aria-pressed="true"]{background:var(--gold);color:#191410;border-color:var(--gold)}
 .swatches button,.swatches input{width:27px;height:27px;border-radius:50%;padding:0;border:1px solid rgba(242,236,225,.28)}
 .swatches button[aria-pressed="true"]{outline:2px solid var(--gold);outline-offset:2px}
+.swatches .custom{position:relative;display:grid;place-items:center;width:27px;height:27px;padding:3px;border-radius:50%;cursor:pointer;
+  background:conic-gradient(from 0deg,#D0453B,#DE9A3C,#D9CE55,#5FBF7B,#4A9FC8,#7C6BD3,#C15AA6,#D0453B);
+  border:1px solid rgba(242,236,225,.28)}
+.swatches .custom .dot{display:block;width:100%;height:100%;border-radius:50%;background:#fff;box-shadow:inset 0 0 0 1px rgba(0,0,0,.16)}
+.swatches .custom .plus{position:absolute;left:0;right:0;top:50%;transform:translateY(-50%);text-align:center;font-size:.72rem;line-height:1;font-weight:600;color:#fff;
+  text-shadow:0 0 3px rgba(0,0,0,.9),0 0 1px rgba(0,0,0,.95);pointer-events:none}
+.swatches .custom input{position:absolute;inset:0;width:100%;height:100%;padding:0;border:0;border-radius:50%;opacity:0;cursor:pointer}
+.swatches .custom[aria-pressed="true"]{outline:2px solid var(--gold);outline-offset:2px}
+.swatches .custom:focus-within{outline:2px solid var(--gold-soft);outline-offset:2px}
 .options label,.reset{font-size:.88rem}
 .options label{display:inline-flex;align-items:center;gap:6px;color:rgba(242,236,225,.82)}
 .reset{margin-top:10px;border:1px solid var(--line);border-radius:3px;padding:.4rem .7rem;color:var(--muted)}

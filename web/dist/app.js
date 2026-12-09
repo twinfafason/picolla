@@ -13,11 +13,24 @@ let selectedPhoto
 let lastRemoved
 let previewTiles = []
 let proofIndex = 0
+let statusTimer = 0
 const compositions = [
   {mode: 'mosaic', name: '한 장을 크게', note: '첫 사진을 중심에 놓는 구도'},
   {mode: 'rows', name: '나란히', note: '사진 비율을 살려 줄을 맞춘 구도'},
-  {mode: 'magazine', name: '사진과 제목', note: '가로로 펼친 사진 아래에 제목을 담는 구도'}
+  {mode: 'magazine', name: '사진과 제목', note: '가로로 펼친 사진 아래에 제목을 담는 구도'},
+  {mode: 'photomosaic', name: '사진 모자이크', note: '작은 사진 수백 장으로 한 장을 다시 그리는 구도'},
+  {mode: 'exhibition', name: '전시 포스터', note: '여백과 캡션을 갖춘 액자 구도'},
+  {mode: 'contactsheet', name: '35mm 필름 시트', note: '퍼포레이션과 프레임 번호가 찍히는 구도'}
 ]
+
+function showStatus(text) {
+  const status = element('status')
+  status.textContent = text
+  clearTimeout(statusTimer)
+  statusTimer = 0
+  if (loading) return
+  statusTimer = setTimeout(() => { status.textContent = ''; statusTimer = 0 }, 4000)
+}
 
 function grid(items, x, y, w, h, columns = Math.ceil(Math.sqrt(items.length * w / h)), gap = 0) {
   if (!items.length) return []
@@ -529,8 +542,8 @@ function refresh() {
   element('editor').hidden = view !== 'editor'
   element('library').hidden = !hasPhotos
   document.querySelectorAll('.project-name').forEach(node => { node.textContent = projectName || '나의 콜라주' })
-  element('open-folder').textContent = exampleProject ? '내 폴더 열기' : '폴더 추가'
-  element('add').textContent = exampleProject ? '내 사진 고르기' : '사진 추가'
+  element('open-folder').textContent = '폴더 열기'
+  element('add').textContent = '사진 고르기'
   if (view === 'proofs') {
     updateProofNavigation()
     for (const [idx, canvas] of [...element('proof-list').querySelectorAll('canvas')].entries()) draw(canvas, 560, compositions[idx])
@@ -547,7 +560,7 @@ function refresh() {
   element('gap-value').value = element('gap').value
   syncTiles()
   element('save').disabled = !hasPhotos || loading
-  element('count').textContent = '작품에 담긴 사진 ' + photos.length + '장'
+  element('count').textContent = '사진 ' + photos.length + '장'
   element('shapes').hidden = element('layout').value !== 'shape'
   element('letters').hidden = element('shapes').hidden || element('shape').value !== 'letter'
   if (view === 'editor' && hasPhotos && !slideMode) {
@@ -823,7 +836,7 @@ element('remove-photo').onclick = () => {
   selectPhoto(undefined)
   showPhotos()
   refresh()
-  element('status').textContent = '사진 한 장을 작품에서 뺐습니다.'
+  showStatus('사진 한 장을 작품에서 뺐습니다.')
   element('restore-photo').hidden = false
   element('restore-photo').focus()
 }
@@ -835,7 +848,7 @@ element('restore-photo').onclick = () => {
   if (view === 'welcome') view = 'editor'
   showPhotos()
   refresh()
-  element('status').textContent = '사진을 다시 담았습니다.'
+  showStatus('사진을 다시 담았습니다.')
 }
 function showPhotos() {
   const list = element('photos')
@@ -870,23 +883,26 @@ function showFolders(folders) {
     const root = counts.get('') || 0
     const subfolders = [...counts].filter(([path]) => path)
     const nested = subfolders.reduce((total, [, count]) => total + count, 0)
+    const text = nested
+      ? `${name} · ${root.toLocaleString('ko-KR')}장 · 하위 ${nested.toLocaleString('ko-KR')}장`
+      : `${name} · ${root.toLocaleString('ko-KR')}장`
+    if (!subfolders.length) {
+      const line = document.createElement('p')
+      line.textContent = text
+      summary.append(line)
+      continue
+    }
     const group = document.createElement('details')
     const label = document.createElement('summary')
-    label.textContent = `${name} · 직접 ${root.toLocaleString('ko-KR')}장 · 하위 폴더 ${nested.toLocaleString('ko-KR')}장`
+    label.textContent = text
     group.append(label)
-    if (subfolders.length) {
-      const list = document.createElement('ul')
-      for (const [path, count] of subfolders.sort(([a], [b]) => a.localeCompare(b, 'ko'))) {
-        const entry = document.createElement('li')
-        entry.textContent = `${path} · ${count.toLocaleString('ko-KR')}장`
-        list.append(entry)
-      }
-      group.append(list)
-    } else {
-      const note = document.createElement('p')
-      note.textContent = '사진이 있는 하위 폴더가 없습니다.'
-      group.append(note)
+    const list = document.createElement('ul')
+    for (const [path, count] of subfolders.sort(([a], [b]) => a.localeCompare(b, 'ko'))) {
+      const entry = document.createElement('li')
+      entry.textContent = `${path} · ${count.toLocaleString('ko-KR')}장`
+      list.append(entry)
     }
+    group.append(list)
     summary.append(group)
   }
 }
@@ -926,7 +942,6 @@ async function addPhotos(files, folders = [], sample = false) {
   const previousCount = photos.length
   const firstImport = !previousCount || replacingExample
   loading = true
-  const status = element('status')
   const buttons = ['start', 'pick', 'add', 'open-folder', 'demo'].map(element)
   buttons.forEach(button => button.disabled = true)
   refresh()
@@ -940,10 +955,10 @@ async function addPhotos(files, folders = [], sample = false) {
     const now = Date.now()
     if (!force && found % 20 && now - lastFoundReport < 120) return
     lastFoundReport = now
-    status.textContent = `폴더에서 사진 목록을 찾는 중… (${found.toLocaleString('ko-KR')}장 발견)`
+    showStatus(`폴더에서 사진 목록을 찾는 중… (${found.toLocaleString('ko-KR')}장 발견)`)
   }
   if (folders.length) reportFound(true)
-  else status.textContent = '사진을 불러오는 중…'
+  else showStatus('사진을 불러오는 중…')
   for (const folder of folders) {
     folder.counts = new Map()
     try {
@@ -966,7 +981,7 @@ async function addPhotos(files, folders = [], sample = false) {
   let next = 0
   let done = 0
   const progress = () => {
-    status.textContent = `사진을 불러오는 중… (${done.toLocaleString('ko-KR')} / ${total.toLocaleString('ko-KR')}장${failed ? `, ${failed.toLocaleString('ko-KR')}장 건너뜀` : ''})`
+    showStatus(`사진을 불러오는 중… (${done.toLocaleString('ko-KR')} / ${total.toLocaleString('ko-KR')}장${failed ? `, ${failed.toLocaleString('ko-KR')}장 건너뜀` : ''})`)
   }
   if (total) progress()
   const loadEntry = async index => {
@@ -1014,11 +1029,11 @@ async function addPhotos(files, folders = [], sample = false) {
   loading = false
   buttons.forEach(button => button.disabled = false)
   const result = added ? `사진 ${added.toLocaleString('ko-KR')}장을 불러왔습니다.` : '열 수 있는 사진을 찾지 못했습니다.'
-  status.textContent = [
+  showStatus([
     result,
     failed ? `열 수 없는 이미지 ${failed.toLocaleString('ko-KR')}개를 건너뛰었습니다.` : '',
     incomplete ? '일부 폴더를 읽지 못했습니다.' : ''
-  ].filter(Boolean).join(' ')
+  ].filter(Boolean).join(' '))
   if (folders.length) showFolders(folders)
   if (added && firstImport) {
     if (replacingExample) {
@@ -1050,11 +1065,6 @@ element('pick').onclick = element('add').onclick = () => element('files').click(
 const folderDialog = element('folder-dialog')
 function openImportOptions() { folderDialog.showModal() }
 element('start').onclick = element('open-folder').onclick = () => openImportOptions()
-element('help').onclick = () => element('help-dialog').showModal()
-element('other-import').onclick = () => {
-  element('help-dialog').close()
-  openImportOptions()
-}
 const sampleFiles = ['coast', 'street', 'market', 'sea']
 element('demo').hidden = location.protocol === 'file:'
 element('demo').onclick = async () => {
@@ -1086,10 +1096,10 @@ function reviewFolder(name, entries) {
   include.checked = nested > 0
   include.disabled = !nested
   element('review-name').textContent = name
-  element('review-counts').textContent = `이미지 후보 · 이 폴더 ${direct}장 · 하위 폴더 ${nested}장`
+  element('review-counts').textContent = `사진 ${direct}장` + (nested ? ` · 하위 ${nested}장` : '')
   const update = () => {
     const n = direct + (include.checked ? nested : 0)
-    element('confirm-folder').textContent = `${n}장으로 만들기`
+    element('confirm-folder').textContent = `${n}장으로 시작`
     element('confirm-folder').disabled = !n
   }
   include.onchange = update
@@ -1149,7 +1159,7 @@ element('save').onclick = () => {
   const format = element('format').value
   output.toBlob(blob => {
     if (!blob) {
-      element('status').textContent = '저장에 실패했습니다. 출력 크기를 줄여 다시 시도해 주세요.'
+      showStatus('저장에 실패했습니다. 출력 크기를 줄여 다시 시도해 주세요.')
       return
     }
     const link = document.createElement('a')
@@ -1185,7 +1195,7 @@ for (const [value, label] of [['#ffffff','흰색'],['#f3eee1','크림색'],['#29
     if (backgroundMode === 'color') element('color').value = value
     commit()
   }
-  element('color').before(button)
+  element('custom-swatch').before(button)
   swatches.set(value, button)
 }
 
@@ -1196,6 +1206,9 @@ function syncTiles() {
   for (const [value, button] of swatches) {
     button.setAttribute('aria-pressed', value === (backgroundMode === 'transparent' ? 'transparent' : element('color').value))
   }
+  const current = element('color').value
+  element('custom-dot').style.background = current
+  element('custom-swatch').setAttribute('aria-pressed', String(backgroundMode === 'color' && !swatches.has(current)))
 
 }
 
@@ -1289,7 +1302,7 @@ async function loadMacFolder() {
     }
   }))
   await addPhotos([], [{name: session.name, scan}])
-  if (session.skipped) element('status').textContent += ' 열 수 없는 이미지 ' + session.skipped + '개.'
-  if (session.incomplete) element('status').textContent += ' 일부 폴더를 읽지 못했습니다.'
+  if (session.skipped) showStatus(element('status').textContent + ' 열 수 없는 이미지 ' + session.skipped + '개.')
+  if (session.incomplete) showStatus(element('status').textContent + ' 일부 폴더를 읽지 못했습니다.')
 }
 loadMacFolder()
