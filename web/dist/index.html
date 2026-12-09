@@ -2,21 +2,46 @@
 <html lang="ko"><head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="description" content="내 사진으로 구도를 비교하고 콜라주를 만들어 보세요.">
-<title>PICOLLA — 사진 콜라주</title><link rel="stylesheet" href="style.css?v=10">
-<script src="app.js?v=10" defer></script></head>
+<meta name="theme-color" content="#0F0D0B">
+<title>PICOLLA — 사진 콜라주</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' fill='%230F0D0B'/%3E%3Ctext x='16' y='23' text-anchor='middle' font-family='Georgia,serif' font-size='20' fill='%23D2B486'%3EP%3C/text%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,400;0,500;0,600;1,400&family=Noto+Serif+KR:wght@300;400;600&display=swap">
+<link rel="stylesheet" href="style.css?v=11">
+<script src="app.js?v=10" defer></script>
+<script src="motion.js?v=1" defer></script></head>
 <body data-view="welcome">
-<header class="mast"><strong class="brand"><i aria-hidden="true"></i>PICOLLA</strong>
+<header class="mast"><strong class="brand">PICOLLA</strong>
 <nav aria-label="작업 메뉴"><button id="open-folder" class="quiet">폴더 추가</button><button id="help" class="quiet">가져오기 안내</button></nav></header>
 <main id="stage">
 <section id="welcome">
-<div class="intro"><h1>수많은 순간,<br>한 장의 추억.</h1>
-<p>사진 폴더를 열어 나만의 콜라주를 만드세요.</p>
-<div class="entry-actions"><button class="primary" id="start">사진 폴더 열기</button><button id="pick">사진 고르기</button></div>
-<button class="text-button" id="demo">예시 사진으로 해보기</button></div>
-<figure class="album-display"><div class="book" aria-label="이탈리아 여행 사진 네 장으로 만든 예시 앨범">
-<div class="page page-left"><img src="photos/coast.jpg" alt="바다가 내려다보이는 포지타노"><span>Positano</span></div>
-<div class="page page-right"><img src="photos/street.jpg" alt="베네치아의 골목"><img src="photos/market.jpg" alt="시칠리아 시장의 레몬"><img src="photos/sea.jpg" alt="바닷가의 파라솔"></div></div>
-<figcaption>이탈리아 여행 <span>사진 4장</span></figcaption></figure></section>
+<div class="wordmark" aria-hidden="true">PICOLLA</div>
+<div class="spotlight" aria-hidden="true"></div>
+<div class="seal" aria-hidden="true"><svg viewBox="0 0 120 120" role="presentation"><defs><path id="seal-ring" d="M60,60 m-45,0 a45,45 0 1,1 90,0 a45,45 0 1,1 -90,0"></path></defs><circle cx="60" cy="60" r="58" fill="none" stroke="rgba(210,180,134,.28)"></circle><circle cx="60" cy="60" r="34" fill="none" stroke="rgba(210,180,134,.22)"></circle><text font-family="Playfair Display,Georgia,serif" font-size="26" fill="#D2B486" text-anchor="middle" dominant-baseline="central">P</text><text font-size="8.4" letter-spacing="3.1" fill="rgba(242,236,225,.55)"><textPath href="#seal-ring">PICOLLA · PHOTO STUDIO · KOREA</textPath></text></svg></div>
+
+<div class="hero-copy">
+<p class="kicker">Curated in Seconds</p>
+<h1>수많은 순간,<br><span>한 권의 화보.</span></h1>
+<p class="lede">사진 폴더를 열어, 나만의 화보를 만드세요.</p>
+</div>
+
+<figure class="ribbon" aria-label="이탈리아 여행 사진 네 장으로 만든 예시">
+<div class="ribbon-glass" aria-hidden="true"></div>
+<div class="ribbon-track">
+<div class="shot-slot" style="--i:0"><figure class="shot"><img src="photos/coast.jpg" alt="바다가 내려다보이는 포지타노"><figcaption>POSITANO · ITALY</figcaption></figure></div>
+<div class="shot-slot" style="--i:1"><figure class="shot"><img src="photos/street.jpg" alt="베네치아의 골목"><figcaption>VENEZIA · ITALY</figcaption></figure></div>
+<div class="shot-slot" style="--i:2"><figure class="shot"><img src="photos/market.jpg" alt="시칠리아 시장의 레몬"><figcaption>SICILIA · ITALY</figcaption></figure></div>
+<div class="shot-slot" style="--i:3"><figure class="shot"><img src="photos/sea.jpg" alt="바닷가의 파라솔"><figcaption>AMALFI · ITALY</figcaption></figure></div>
+</div>
+<figcaption class="ribbon-caption">이탈리아 여행 <span>사진 4장</span></figcaption>
+</figure>
+
+<div class="hero-actions">
+<button class="pill primary" id="start">사진 폴더 열기<span class="arrow" aria-hidden="true">→</span></button>
+<button class="linkish" id="pick">사진 고르기</button>
+<button class="linkish" id="demo">예시로 해보기</button>
+</div>
+</section>
 <section id="proofs" hidden aria-labelledby="proof-title">
 <div class="section-head"><div><p class="project-name"></p><h1 id="proof-title" tabindex="-1">어떻게 담을까요?</h1></div></div>
 <div id="proof-list"></div><div class="proof-nav" aria-label="구도 비교"><button id="prev-proof">이전 구도</button><output id="proof-position" aria-live="polite">1 / 3</output><button id="next-proof">다음 구도</button></div></section>
