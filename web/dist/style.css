@@ -64,7 +64,7 @@ h2{font-size:1.02rem;letter-spacing:-.02em}
 .hero-stamp{position:absolute;left:clamp(20px,4vw,64px);bottom:clamp(14px,3.4vh,34px);z-index:2;display:flex;align-items:center;gap:clamp(12px,1.2vw,20px);pointer-events:none}
 .seal{width:clamp(66px,5.4vw,96px);aspect-ratio:1;opacity:.92}
 .seal svg{display:block;width:100%;height:100%}
-.hero-stamp p{margin:0;font-size:.66rem;letter-spacing:.24em;text-transform:uppercase;color:rgba(242,236,225,.62);white-space:nowrap}
+.hero-stamp p{margin:0;font-size:.7rem;letter-spacing:.22em;text-transform:uppercase;color:rgba(242,236,225,.68);white-space:nowrap}
 .hero-stamp p span{border-left:1px solid rgba(242,236,225,.24);margin-left:.7rem;padding-left:.7rem}
 
 .hero-copy{grid-column:2;grid-row:1;align-self:end;position:relative;z-index:3;padding-bottom:clamp(10px,2.6vh,30px)}
@@ -84,7 +84,7 @@ h2{font-size:1.02rem;letter-spacing:-.02em}
   text-decoration:underline;text-underline-offset:6px;text-decoration-color:rgba(242,236,225,.26);transition:color .3s,text-decoration-color .3s}
 .linkish:hover:enabled{color:var(--gold);text-decoration-color:var(--gold)}
 #pick{grid-row:2;grid-column:1}
-#demo{grid-row:2;grid-column:2;border-left:1px solid rgba(242,236,225,.22);padding-left:1rem}
+#demo{grid-row:2;grid-column:2;border-left:1px solid rgba(242,236,225,.16);padding-left:1rem}
 .linkish .arrow{display:none}
 
 /* glass ribbon */
