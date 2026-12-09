@@ -300,7 +300,7 @@ dialog .quiet:hover:enabled{color:var(--gold)}
 .proof-nav{display:none}
 @media(max-width:520px){
   #welcome{gap:12px;padding-top:22px}
-  .ribbon-inner{width:136%;margin-left:-18%}
+  .ribbon-inner{width:120%;margin-left:-10%}
   .ribbon-track{gap:6px;transform:rotate(-10deg)}
   .shot-slot:nth-child(4){display:none}
   .shot{padding:3.5% 3.5% 3%}
