@@ -1,8 +1,5 @@
 const element = id => document.getElementById(id)
 const photos = []
-let slideMode = false
-let timer
-let slideIndex = 0
 let backgroundMode = 'color'
 const preview = element('preview')
 let loading = false
@@ -45,6 +42,81 @@ function grid(items, x, y, w, h, columns = Math.ceil(Math.sqrt(items.length * w 
   })
 }
 
+// Large folders use a filled modular grid: square, portrait, landscape and
+// occasional larger tiles. Every photo occupies whole cells, so no thin tail remains.
+function modularGrid(items, w, h) {
+  if (!items.length) return []
+  let blocksHigh = Math.max(1, Math.round(Math.sqrt(items.length * h / (3 * w))))
+  let blocksWide = Math.max(1, Math.round(items.length / (3 * blocksHigh)))
+  while (4 * blocksWide * blocksHigh < items.length) blocksWide++
+  while (2 * blocksWide * blocksHigh > items.length && blocksWide > 1) blocksWide--
+  while (2 * blocksWide * blocksHigh > items.length && blocksHigh > 1) blocksHigh--
+  const blocks = blocksWide * blocksHigh
+  const counts = Array(blocks).fill(3)
+  const order = Array.from({length: blocks}, (_, index) => index)
+    .sort((a, b) => (Math.imul(a + 1, 2654435761) >>> 0) - (Math.imul(b + 1, 2654435761) >>> 0))
+  const difference = items.length - 3 * blocks
+  for (let index = 0; index < Math.abs(difference); index++) counts[order[index]] = difference > 0 ? 4 : 2
+  const flexible = order.filter(index => counts[index] === 3)
+  const largeTiles = Math.min(Math.round(blocks * .08), Math.floor(flexible.length / 3))
+  for (let index = 0; index < largeTiles; index++) {
+    counts[flexible[index * 3]] = 1
+    counts[flexible[index * 3 + 1]] = 4
+    counts[flexible[index * 3 + 2]] = 4
+  }
+  const cellW = w / (blocksWide * 2)
+  const cellH = h / (blocksHigh * 2)
+  const result = []
+  let photoIndex = 0
+  const add = (x, y, width, height) => {
+    result.push({photo: items[photoIndex++], x, y, w: width, h: height})
+  }
+  for (let row = 0; row < blocksHigh; row++) for (let col = 0; col < blocksWide; col++) {
+    const x = col * cellW * 2
+    const y = row * cellH * 2
+    const variant = (row * 7 + col * 11) % 4
+    switch (counts[row * blocksWide + col]) {
+      case 1:
+        add(x, y, cellW * 2, cellH * 2)
+        break
+      case 2:
+        if (variant % 2) {
+          add(x, y, cellW * 2, cellH)
+          add(x, y + cellH, cellW * 2, cellH)
+        } else {
+          add(x, y, cellW, cellH * 2)
+          add(x + cellW, y, cellW, cellH * 2)
+        }
+        break
+      case 3:
+        if (variant === 0) {
+          add(x, y, cellW * 2, cellH)
+          add(x, y + cellH, cellW, cellH)
+          add(x + cellW, y + cellH, cellW, cellH)
+        } else if (variant === 1) {
+          add(x, y, cellW, cellH)
+          add(x + cellW, y, cellW, cellH)
+          add(x, y + cellH, cellW * 2, cellH)
+        } else if (variant === 2) {
+          add(x, y, cellW, cellH * 2)
+          add(x + cellW, y, cellW, cellH)
+          add(x + cellW, y + cellH, cellW, cellH)
+        } else {
+          add(x, y, cellW, cellH)
+          add(x, y + cellH, cellW, cellH)
+          add(x + cellW, y, cellW, cellH * 2)
+        }
+        break
+      default:
+        add(x, y, cellW, cellH)
+        add(x + cellW, y, cellW, cellH)
+        add(x, y + cellH, cellW, cellH)
+        add(x + cellW, y + cellH, cellW, cellH)
+    }
+  }
+  return result
+}
+
 function justified(items, w, h, vertical) {
   const groups = Math.max(1, Math.round(Math.sqrt(items.length * (vertical ? w / h : h / w))))
   const perGroup = Math.ceil(items.length / groups)
@@ -72,6 +144,7 @@ function layout(items, w, h, mode) {
   const [photo, ...rest] = items
   const inset = Math.min(w, h) * .035
   switch (mode) {
+    case 'grid': return items.length >= 100 ? modularGrid(items, w, h) : grid(items, 0, 0, w, h)
     case 'rows': return justified(items, w, h, false)
     case 'columns': return justified(items, w, h, true)
     case 'wall': return grid(items, inset, inset, w - 2 * inset, h - 2 * inset, undefined, inset / 2)
@@ -550,7 +623,8 @@ function refresh() {
   element('welcome').hidden = view !== 'welcome'
   element('proofs').hidden = view !== 'proofs'
   element('editor').hidden = view !== 'editor'
-  element('library').hidden = !hasPhotos
+  element('library').hidden = !hasPhotos || view === 'welcome'
+  element('resume').hidden = !hasPhotos
   document.querySelectorAll('.project-name').forEach(node => { node.textContent = projectName || '나의 콜라주' })
   element('open-folder').textContent = '폴더 열기'
   element('add').textContent = '사진 고르기'
@@ -558,22 +632,15 @@ function refresh() {
     updateProofNavigation()
     for (const [idx, canvas] of [...element('proof-list').querySelectorAll('canvas')].entries()) draw(canvas, 560, compositions[idx])
   }
-  preview.hidden = !hasPhotos || slideMode
-  element('slide').hidden = !hasPhotos || !slideMode
-  element('play').disabled = !hasPhotos || loading
-  if (slideMode && hasPhotos) {
-    const photo = photos[slideIndex % photos.length]
-    element('slide').src = photo.url
-    element('slide').alt = photo.file.name
-  }
-  if (!hasPhotos) stopSlides()
+  preview.hidden = !hasPhotos
   element('gap-value').value = element('gap').value
   syncTiles()
   element('save').disabled = !hasPhotos || loading
   element('count').textContent = '사진 ' + photos.length + '장'
+  element('grid-hint').hidden = element('layout').value !== 'grid' || photos.length < 100
   element('shapes').hidden = element('layout').value !== 'shape'
   element('letters').hidden = element('shapes').hidden || element('shape').value !== 'letter'
-  if (view === 'editor' && hasPhotos && !slideMode) {
+  if (view === 'editor' && hasPhotos) {
     draw(preview, 1200)
     if (selectedPhoto) selectPhoto(selectedPhoto)
   }
@@ -585,10 +652,19 @@ function compositionTitle(composition) {
 
 function enterEditor() {
   view = 'editor'
-  setMode(false)
+  refresh()
   revealCanvas()
   element('editor-title').focus()
 }
+element('home').onclick = () => {
+  view = 'welcome'
+  hideLoupe()
+  selectPhoto(undefined)
+  refresh()
+  window.scrollTo(0, 0)
+  element('start').focus()
+}
+element('resume').onclick = () => enterEditor()
 
 function revealCanvas() {
   if (preview.hidden) return
@@ -628,7 +704,7 @@ function updateProofNavigation() {
 element('prev-proof').onclick = () => { proofIndex--; updateProofNavigation() }
 element('next-proof').onclick = () => { proofIndex++; updateProofNavigation() }
 element('back-proofs').onclick = () => {
-  stopSlides()
+  hideLoupe()
   view = 'proofs'
   selectPhoto(undefined)
   refresh()
@@ -637,7 +713,7 @@ element('back-proofs').onclick = () => {
 
 function selectPhoto(photo) {
   selectedPhoto = photo
-  element('photo-tools').hidden = !photo || slideMode
+  element('photo-tools').hidden = !photo
   Array.from(element('photos').children).forEach((li, index) => {
     li.firstChild.setAttribute('aria-pressed', String(Boolean(photo) && photos[index] === photo))
   })
@@ -793,7 +869,7 @@ function hideLoupe() {
 }
 
 function moveLoupe(event) {
-  if (!loupe || slideMode || preview.hidden || !previewTiles.length) { hideLoupe(); return }
+  if (!loupe || preview.hidden || !previewTiles.length) { hideLoupe(); return }
   const hit = tileFromPoint(event.clientX, event.clientY)
   if (!hit) { hideLoupe(); return }
   paintLoupe(hit.tile, hit.fx, hit.fy)
@@ -873,7 +949,7 @@ function showPhotos() {
     img.alt = ''
     button.append(img)
     button.onclick = () => {
-      if (view !== 'editor' || slideMode) enterEditor()
+      if (view !== 'editor') enterEditor()
       selectPhoto(photo)
       element('uncrop').focus()
     }
@@ -1064,17 +1140,19 @@ async function addPhotos(files, folders = [], sample = false) {
     exampleProject = sample
     projectName = folders[0]?.name || '나의 콜라주'
     view = added === 1 ? 'editor' : 'proofs'
-    setMode(false)
   }
+  if (added && view === 'welcome') view = photos.length === 1 ? 'editor' : 'proofs'
   showPhotos()
   refresh()
   if (added && firstImport) element(view === 'proofs' ? 'proof-title' : 'editor-title').focus()
 }
 
 element('pick').onclick = element('add').onclick = () => element('files').click()
-const folderDialog = element('folder-dialog')
-function openImportOptions() { folderDialog.showModal() }
-element('start').onclick = element('open-folder').onclick = () => openImportOptions()
+const directoryInput = element('directory')
+element('start').onclick = element('open-folder').onclick = () => {
+  if ('webkitdirectory' in directoryInput) directoryInput.click()
+  else element('files').click()
+}
 const sampleFiles = ['coast', 'street', 'market', 'sea']
 async function loadSamples() {
   const scan = sampleFiles.map(name => ({
@@ -1102,20 +1180,10 @@ window.picollaStartWithLayout = async ({ mode, shape, letter } = {}) => {
   enterEditor()
   commit()
 }
-element('demo').hidden = location.protocol === 'file:'
 element('demo').onclick = async () => {
   if (loading) return
   await loadSamples()
 }
-const macImport = element('mac-import')
-macImport.hidden = !navigator.platform.startsWith('Mac') || navigator.maxTouchPoints > 1
-if (location.protocol === 'file:' && window.picollaImport) {
-  element('install-helper').hidden = true
-  macImport.querySelector('p').textContent = '도우미로 다음 폴더를 열면 새 편집 창에서 시작합니다.'
-}
-const directoryInput = element('directory')
-element('browser-folder').hidden = !('webkitdirectory' in directoryInput)
-
 function reviewFolder(name, entries) {
   const review = element('folder-review')
   const nested = entries.filter(entry => entry.path).length
@@ -1141,12 +1209,10 @@ function reviewFolder(name, entries) {
   }
   review.showModal()
 }
-element('choose-folder').onclick = () => directoryInput.click()
 directoryInput.onchange = () => {
   const selected = Array.from(directoryInput.files)
   directoryInput.value = ''
   if (!selected.length) return
-  folderDialog.close()
   const name = selected[0].webkitRelativePath.split('/')[0]
   const scan = selected.filter(isImage).map(file => ({
     path: file.webkitRelativePath.split('/').slice(1, -1).join('/'),
@@ -1164,7 +1230,6 @@ const stage = element('stage')
 document.ondragover = event => { event.preventDefault(); stage.classList.add('drag') }
 stage.ondragleave = () => stage.classList.remove('drag')
 document.ondrop = event => {
-  if (folderDialog.open) folderDialog.close()
   event.preventDefault()
   stage.classList.remove('drag')
   const files = []
@@ -1284,53 +1349,4 @@ element('undo').onclick = () => { restore(history[--position]); updateHistory() 
 element('redo').onclick = () => { restore(history[++position]); updateHistory() }
 element('reset').onclick = () => { restore(history[0]); commit() }
 
-function stopSlides() {
-  clearInterval(timer)
-  timer = undefined
-  element('play').textContent = '슬라이드쇼 재생'
-}
-
-function setMode(slides) {
-  stopSlides()
-  slideMode = slides
-  selectPhoto(undefined)
-  element('collage-tab').setAttribute('aria-pressed', !slides)
-  element('slides-tab').setAttribute('aria-pressed', slides)
-  element('settings').hidden = element('savebar').hidden = slides
-  element('slide-settings').hidden = element('playbar').hidden = !slides
-  refresh()
-}
-element('collage-tab').onclick = () => setMode(false)
-element('slides-tab').onclick = () => setMode(true)
-element('play').onclick = () => {
-  if (timer) {
-    stopSlides()
-    return
-  }
-  slideIndex = 0
-  refresh()
-  element('play').textContent = '일시 정지'
-  timer = setInterval(() => {
-    slideIndex++
-    refresh()
-  }, Number(element('duration').value) * 1000)
-}
-
 refresh()
-
-async function loadMacFolder() {
-  const session = window.picollaImport
-  if (location.protocol !== 'file:' || !session) return
-  const scan = session.pictures.map(picture => ({
-    path: picture.path,
-    read() {
-      const bytes = Uint8Array.from(atob(picture.data), character => character.charCodeAt(0))
-      picture.data = ''
-      return new File([bytes], picture.name, {type: picture.type, lastModified: picture.modified})
-    }
-  }))
-  await addPhotos([], [{name: session.name, scan}])
-  if (session.skipped) showStatus(element('status').textContent + ' 열 수 없는 이미지 ' + session.skipped + '개.')
-  if (session.incomplete) showStatus(element('status').textContent + ' 일부 폴더를 읽지 못했습니다.')
-}
-loadMacFolder()
