@@ -88,23 +88,23 @@ h2{font-size:1.02rem;letter-spacing:-.02em}
 #demo::before{content:"·";margin-right:1rem;color:rgba(242,236,225,.38);display:inline-block}
 
 /* glass ribbon */
-.ribbon{grid-column:1;grid-row:1/3;align-self:center;justify-self:stretch;position:relative;z-index:1;margin:0 -2% 0 -3%;
-  display:grid;place-items:center;padding:9% 0 10%;perspective:1600px}
-.ribbon .ghost{position:absolute;border-radius:16px;pointer-events:none;transform:rotate(-13deg);border:1px solid rgba(242,236,225,.10);
-  background:linear-gradient(118deg,rgba(248,240,226,.05),rgba(248,240,226,0) 60%);box-shadow:0 40px 80px -60px #000}
+.ribbon{grid-column:1;grid-row:1/3;align-self:center;justify-self:stretch;position:relative;z-index:1;margin:-5% -1% 0 -3%;
+  display:grid;place-items:center;padding:7% 0 8%;perspective:1600px}
+.ribbon .ghost{position:absolute;border-radius:16px;pointer-events:none;transform:rotate(-13deg);border:1px solid rgba(242,236,225,.07);
+  background:linear-gradient(118deg,rgba(248,240,226,.02),rgba(248,240,226,0) 60%);box-shadow:0 40px 80px -60px #000}
 .ribbon .ghost-a{inset:4% -5% 4% -5%;transform:rotate(-13deg) translate3d(0,3%,0)}
-.ribbon .ghost-b{inset:0% -9% 8% -9%;transform:rotate(-13deg) translate3d(0,-4%,0);opacity:.6}
-.ribbon-glass{position:absolute;inset:6% -6% 5% -6%;border-radius:16px;pointer-events:none;overflow:hidden;
-  border:1px solid rgba(242,236,225,.17);
-  background:linear-gradient(122deg,rgba(248,240,226,.085) 0%,rgba(248,240,226,.012) 33%,rgba(248,240,226,.06) 57%,rgba(248,240,226,.008) 100%);
+.ribbon .ghost-b{inset:0% -8% 8% -8%;transform:rotate(-13deg) translate3d(0,-4%,0);opacity:.55}
+.ribbon-glass{position:absolute;inset:7% -5% 6% -5%;border-radius:16px;pointer-events:none;overflow:hidden;
+  border:1px solid rgba(242,236,225,.16);
+  background:linear-gradient(122deg,rgba(248,240,226,.075) 0%,rgba(248,240,226,.008) 33%,rgba(248,240,226,.05) 57%,rgba(248,240,226,.006) 100%);
   backdrop-filter:blur(20px) saturate(1.15);-webkit-backdrop-filter:blur(20px) saturate(1.15);
-  box-shadow:inset 0 1px 0 rgba(255,250,240,.16),inset 0 -1px 0 rgba(255,250,240,.04),0 70px 100px -60px #000;
+  box-shadow:inset 0 1px 0 rgba(255,250,240,.14),inset 0 -1px 0 rgba(255,250,240,.04),0 70px 100px -60px #000;
   transform:rotate(-13deg) translate3d(calc(var(--mx,0) * 12px),calc(var(--my,0) * 9px),0);will-change:transform}
 .ribbon-glass::before{content:"";position:absolute;inset:0;
-  background:radial-gradient(56% 76% at var(--gx,74%) var(--gy,4%),rgba(255,246,228,.16),transparent 62%),
+  background:radial-gradient(56% 76% at var(--gx,74%) var(--gy,4%),rgba(255,246,228,.14),transparent 62%),
              linear-gradient(100deg,transparent 34%,rgba(255,248,234,.12) 45%,rgba(255,248,234,.02) 53%,transparent 64%)}
-.ribbon-glass::after{content:"";position:absolute;inset:0;border-radius:inherit;box-shadow:inset 0 0 110px rgba(255,240,214,.05)}
-.ribbon-track{position:relative;display:flex;align-items:center;gap:clamp(6px,1.05vw,18px);width:112%;margin-left:-1%;
+.ribbon-glass::after{content:"";position:absolute;inset:0;border-radius:inherit;box-shadow:inset 0 0 110px rgba(255,240,214,.045)}
+.ribbon-track{position:relative;display:flex;align-items:center;gap:clamp(6px,1.05vw,18px);width:104%;margin-left:-1%;
   transform:rotate(-13deg) translate3d(calc(var(--mx,0) * -20px),calc(var(--my,0) * -14px),0);transform-style:preserve-3d;will-change:transform}
 .shot-slot{--dy:0%;flex:1 1 0;min-width:0;transform:translateY(var(--dy)) rotate(calc((var(--i) - 1.5) * 2.1deg));transition:transform .6s cubic-bezier(.2,.7,.2,1)}
 .shot-slot:nth-child(1){--dy:9%}
@@ -112,15 +112,15 @@ h2{font-size:1.02rem;letter-spacing:-.02em}
 .shot-slot:nth-child(3){--dy:-4%}
 .shot-slot:nth-child(4){--dy:-10%}
 .shot-slot:hover{z-index:5}
-.shot{position:relative;margin:0;padding:4.6% 4.6% 3.6%;border-radius:3px;overflow:hidden;
-  border:1px solid rgba(248,241,228,.44);
-  background:linear-gradient(158deg,rgba(255,250,240,.26),rgba(255,247,232,.07) 48%,rgba(255,250,240,.14));
-  backdrop-filter:blur(20px) saturate(1.25);-webkit-backdrop-filter:blur(20px) saturate(1.25);
-  box-shadow:0 36px 62px -28px rgba(0,0,0,.92),0 2px 8px rgba(0,0,0,.4),inset 0 1px 0 rgba(255,255,255,.34);
+.shot{position:relative;margin:0;padding:4.2% 4.2% 3.4%;border-radius:3px;overflow:hidden;
+  border:1px solid rgba(255,252,245,.55);
+  background:linear-gradient(160deg,rgba(252,247,237,.94),rgba(233,222,204,.86));
+  backdrop-filter:blur(20px) saturate(1.1);-webkit-backdrop-filter:blur(20px) saturate(1.1);
+  box-shadow:0 36px 62px -28px rgba(0,0,0,.92),0 2px 8px rgba(0,0,0,.4),inset 0 1px 0 rgba(255,255,255,.7);
   transition:transform .55s cubic-bezier(.2,.7,.2,1),box-shadow .55s ease;
   animation:shotIn 1.15s cubic-bezier(.16,.86,.24,1) backwards;animation-delay:calc(.1s + var(--i) * .13s)}
-.shot img{width:100%;aspect-ratio:5/4;object-fit:cover;display:block;filter:saturate(.98) contrast(1.03) sepia(.05) brightness(1.05)}
-.shot figcaption{margin-top:3%;font:500 clamp(7px,.56vw,10px)/1.4 var(--sans);letter-spacing:.24em;text-indent:.24em;text-align:center;color:rgba(242,236,225,.8);white-space:nowrap}
+.shot img{width:100%;aspect-ratio:5/4;object-fit:cover;display:block;filter:saturate(.98) contrast(1.03) sepia(.05) brightness(1.03)}
+.shot figcaption{margin-top:3%;font:500 clamp(7px,.56vw,10px)/1.4 var(--sans);letter-spacing:.24em;text-indent:.24em;text-align:center;color:#5B4B38;white-space:nowrap}
 .shot::after{content:"";position:absolute;inset:0;pointer-events:none;mix-blend-mode:screen;
   background:linear-gradient(115deg,transparent 34%,rgba(255,248,235,.30) 47%,rgba(255,248,235,.04) 55%,transparent 68%);
   background-size:260% 100%;background-position:130% 0;transition:background-position 1s cubic-bezier(.2,.7,.2,1)}
@@ -232,7 +232,7 @@ dialog .quiet:hover:enabled{color:var(--gold)}
 
 /* ── responsive ── */
 @media(max-width:1024px){
-  #welcome{grid-template-columns:minmax(0,1.45fr) minmax(265px,.8fr)}
+  #welcome{grid-template-columns:minmax(0,1.7fr) minmax(265px,.82fr)}
   .hero-copy h1{font-size:clamp(2.1rem,3.6vw,3.1rem)}
   .wordmark{font-size:clamp(80px,16vw,190px)}
 }
