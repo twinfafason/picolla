@@ -73,6 +73,334 @@ function layout(items, w, h, mode) {
   }
 }
 
+function paintCover(ctx, photo, x, y, width, height, filter) {
+  const { img } = photo
+  if (!img || !img.width) return
+  const smooth = ctx.imageSmoothingQuality
+  ctx.imageSmoothingQuality = 'high'
+  if (filter) ctx.filter = filter
+  if (photo.whole) {
+    const factor = Math.min(width / img.width, height / img.height)
+    const dw = img.width * factor
+    const dh = img.height * factor
+    ctx.drawImage(img, x + (width - dw) / 2, y + (height - dh) / 2, dw, dh)
+  } else {
+    const fit = Math.max(width / img.width, height / img.height)
+    const sw = width / fit
+    const sh = height / fit
+    ctx.drawImage(img, (img.width - sw) * (photo.cropX ?? .5), (img.height - sh) * (photo.cropY ?? .5),
+      sw, sh, x, y, width, height)
+  }
+  ctx.filter = 'none'
+  ctx.imageSmoothingQuality = smooth
+}
+
+function roundRect(ctx, x, y, w, h, r) {
+  const radius = Math.max(0, Math.min(r, Math.min(w, h) / 2))
+  ctx.beginPath()
+  if (ctx.roundRect) { ctx.roundRect(x, y, w, h, radius); return }
+  ctx.moveTo(x + radius, y)
+  ctx.arcTo(x + w, y, x + w, y + h, radius)
+  ctx.arcTo(x + w, y + h, x, y + h, radius)
+  ctx.arcTo(x, y + h, x, y, radius)
+  ctx.arcTo(x, y, x + w, y, radius)
+  ctx.closePath()
+}
+
+const serifStack = '"Noto Serif KR","Playfair Display","AppleMyungjo",Batang,Georgia,serif'
+const monoStack = 'ui-monospace,"SF Mono",Menlo,monospace'
+
+function balancedColumns(count, w, h) {
+  const target = Math.max(1, Math.round(Math.sqrt(count * w / h)))
+  let best = target
+  let bestScore = Infinity
+  for (let column = Math.max(1, target - 2); column <= Math.min(count, target + 2); column++) {
+    const rows = Math.ceil(count / column)
+    const score = Math.abs(column - target) * 1.4 + (rows * column - count) * 2.2
+    if (score < bestScore) { bestScore = score; best = column }
+  }
+  return best
+}
+
+/* ── 전시 포스터 · 파스파르투 액자 ── */
+function drawExhibition(ctx, w, h, ordered, source) {
+  const unit = Math.min(w, h)
+  const mat = Math.round(unit * .105)
+  const foot = Math.round(unit * .175)
+  const win = { x: mat, y: mat, w: w - mat * 2, h: h - mat - foot }
+  ctx.save()
+  ctx.fillStyle = '#F7F3EA'
+  ctx.fillRect(0, 0, w, h)
+  const wash = ctx.createLinearGradient(0, 0, w, h)
+  wash.addColorStop(0, 'rgba(206,188,152,.20)')
+  wash.addColorStop(.46, 'rgba(247,243,234,0)')
+  wash.addColorStop(1, 'rgba(140,122,94,.13)')
+  ctx.fillStyle = wash
+  ctx.fillRect(0, 0, w, h)
+  if (!ordered.length) { ctx.restore(); return [] }
+  const columns = balancedColumns(ordered.length, win.w, win.h)
+  const gapSetting = Number.isFinite(source.gap) ? source.gap : unit * .005
+  const gutter = Math.max(0, Math.min(gapSetting, unit * .028))
+  const spaced = gutter >= 1 ? gutter : 0
+  const tiles = grid(ordered, win.x, win.y, win.w, win.h, columns, spaced / 2)
+  const filter = element('filter').value === 'none' ? '' : element('filter').value
+  for (const tile of tiles) paintCover(ctx, tile.photo, tile.x, tile.y, tile.w, tile.h, filter)
+  const line = Math.max(1, unit * .0011)
+  const ring = unit * .0085
+  ctx.strokeStyle = 'rgba(44,39,31,.58)'
+  ctx.lineWidth = line
+  ctx.strokeRect(win.x - ring, win.y - ring, win.w + ring * 2, win.h + ring * 2)
+  ctx.strokeStyle = 'rgba(44,39,31,.24)'
+  ctx.strokeRect(win.x - ring * 2.5, win.y - ring * 2.5, win.w + ring * 5, win.h + ring * 5)
+  ctx.strokeStyle = 'rgba(44,39,31,.28)'
+  ctx.strokeRect(unit * .0175 + line / 2, unit * .0175 + line / 2, w - unit * .035 - line, h - unit * .035 - line)
+  const caption = (source.title || projectName || '나의 콜라주').trim()
+  const meta = (source.subtitle.trim() || ordered.length + (ordered.length === 1 ? ' MOMENT' : ' MOMENTS')).toUpperCase()
+  const cx = w / 2
+  const titleY = win.y + win.h + foot * .50
+  ctx.textAlign = 'center'
+  ctx.textBaseline = 'alphabetic'
+  ctx.fillStyle = '#2A2620'
+  ctx.font = `500 ${Math.round(unit * .046)}px ${serifStack}`
+  if ('letterSpacing' in ctx) ctx.letterSpacing = (unit * .0012).toFixed(2) + 'px'
+  ctx.fillText(caption, cx, titleY, win.w * .9)
+  ctx.fillStyle = 'rgba(58,51,40,.66)'
+  ctx.font = `500 ${Math.round(unit * .0165)}px ${serifStack}`
+  if ('letterSpacing' in ctx) ctx.letterSpacing = (unit * .0058).toFixed(2) + 'px'
+  ctx.fillText(meta, cx, titleY + unit * .052, win.w * .8)
+  if ('letterSpacing' in ctx) ctx.letterSpacing = '0px'
+  ctx.restore()
+  return tiles
+}
+
+/* ── 35mm 암실 밀착 인화지 ── */
+function drawContactSheet(ctx, w, h, ordered, source) {
+  const unit = Math.min(w, h)
+  const count = ordered.length
+  ctx.save()
+  const base = ctx.createLinearGradient(0, 0, 0, h)
+  base.addColorStop(0, '#151412')
+  base.addColorStop(.55, '#11100F')
+  base.addColorStop(1, '#0C0B0A')
+  ctx.fillStyle = base
+  ctx.fillRect(0, 0, w, h)
+  if (!count) { ctx.restore(); return [] }
+  const captionBand = (source.title.trim() || source.subtitle.trim()) ? unit * .085 : 0
+  const top = unit * .028
+  const bottom = h - unit * .03 - captionBand
+  const side = unit * .038
+  const stripGap = unit * .016
+  const frameGap = Math.max(1, unit * .004)
+  const bands = 1 - .115 * 2 - .10
+  const maxStrip = w * .44
+  let plan = null
+  for (let strips = 1; strips <= Math.min(6, count); strips++) {
+    const perStrip = Math.ceil(count / strips)
+    const stripH = Math.min((bottom - top - stripGap * (strips - 1)) / strips, maxStrip)
+    if (stripH <= 0) continue
+    const imageH = stripH * bands
+    const frameW = imageH * 1.5
+    if (frameW * perStrip + frameGap * (perStrip - 1) <= w - side * 2) {
+      plan = { strips, perStrip, stripH, imageH, frameW }
+      break
+    }
+  }
+  if (!plan) {
+    const strips = Math.min(6, count)
+    const perStrip = Math.ceil(count / strips)
+    const stripH = Math.min((bottom - top - stripGap * (strips - 1)) / strips, maxStrip)
+    const imageH = stripH * bands
+    plan = { strips, perStrip, stripH, imageH, frameW: (w - side * 2 - frameGap * (perStrip - 1)) / perStrip }
+  }
+  const strips = plan.strips
+  const perStrip = plan.perStrip
+  const stripH = plan.stripH
+  const perf = stripH * .115
+  const numberBand = stripH * .10
+  const imageH = plan.imageH
+  const frameW = plan.frameW
+  const blockH = stripH * strips + stripGap * (strips - 1)
+  const blockTop = top + Math.max(0, (bottom - top - blockH) / 2)
+  const filter = element('filter').value === 'none' ? '' : element('filter').value
+  const marking = 'PICOLLA 400 · 35MM'
+  const markSize = Math.round(perf * .52)
+  const tiles = []
+  for (let strip = 0; strip < strips; strip++) {
+    const items = ordered.slice(strip * perStrip, strip * perStrip + perStrip)
+    const y = blockTop + strip * (stripH + stripGap)
+    ctx.fillStyle = 'rgba(255,252,246,.030)'
+    ctx.fillRect(0, y, w, stripH)
+    ctx.strokeStyle = 'rgba(255,252,246,.06)'
+    ctx.lineWidth = Math.max(1, unit * .0007)
+    ctx.beginPath()
+    ctx.moveTo(0, y + .5)
+    ctx.lineTo(w, y + .5)
+    ctx.moveTo(0, y + stripH - .5)
+    ctx.lineTo(w, y + stripH - .5)
+    ctx.stroke()
+    ctx.textAlign = 'left'
+    ctx.textBaseline = 'middle'
+    ctx.font = `600 ${markSize}px ${monoStack}`
+    if ('letterSpacing' in ctx) ctx.letterSpacing = (perf * .07).toFixed(2) + 'px'
+    const markWidth = ctx.measureText(marking).width
+    const holeW = perf * .82
+    const holeH = perf * .5
+    const pitch = holeW * 1.85
+    const holeEnd = w - side - markWidth - unit * .016
+    const holeCount = Math.max(2, Math.floor((holeEnd - side) / pitch))
+    ctx.fillStyle = 'rgba(236,228,214,.60)'
+    for (let hole = 0; hole < holeCount; hole++) {
+      const hx = side + hole * pitch
+      roundRect(ctx, hx, y + perf * .24, holeW, holeH, holeH * .3)
+      ctx.fill()
+      roundRect(ctx, hx, y + stripH - perf * .74, holeW, holeH, holeH * .3)
+      ctx.fill()
+    }
+    ctx.fillStyle = 'rgba(196,146,88,.86)'
+    ctx.fillText(marking, holeEnd + unit * .006, y + perf * .5)
+    if ('letterSpacing' in ctx) ctx.letterSpacing = '0px'
+    const startX = (w - (frameW * perStrip + frameGap * (perStrip - 1))) / 2 + (perStrip - items.length) * (frameW + frameGap) / 2
+    items.forEach((photo, index) => {
+      const x = startX + index * (frameW + frameGap)
+      const imageY = y + perf
+      paintCover(ctx, photo, x, imageY, frameW, imageH, filter)
+      ctx.strokeStyle = 'rgba(255,255,255,.05)'
+      ctx.lineWidth = Math.max(1, unit * .0007)
+      ctx.strokeRect(x + .5, imageY + .5, frameW - 1, imageH - 1)
+      const number = String(strip * perStrip + index + 1).padStart(2, '0') + 'A'
+      ctx.fillStyle = 'rgba(226,166,96,.92)'
+      ctx.font = `600 ${Math.round(perf * .62)}px ${monoStack}`
+      ctx.textAlign = 'right'
+      ctx.textBaseline = 'middle'
+      ctx.fillText(number, x + frameW - unit * .004, imageY + imageH + numberBand * .55)
+      tiles.push({ photo, x, y: imageY, w: frameW, h: imageH })
+    })
+  }
+  if (captionBand) {
+    const caption = (source.title.trim() || projectName || '').trim()
+    const meta = `${count} ${count === 1 ? 'FRAME' : 'FRAMES'}`
+    ctx.textAlign = 'center'
+    ctx.textBaseline = 'alphabetic'
+    ctx.fillStyle = 'rgba(233,214,180,.96)'
+    ctx.font = `500 ${Math.round(unit * .021)}px ${serifStack}`
+    if ('letterSpacing' in ctx) ctx.letterSpacing = (unit * .0065).toFixed(2) + 'px'
+    ctx.fillText(caption ? `${caption} · ${meta}` : meta, w / 2, h - unit * .033, w * .85)
+    if ('letterSpacing' in ctx) ctx.letterSpacing = '0px'
+  }
+  ctx.restore()
+  return tiles
+}
+
+/* ── 포토 모자이크 ── */
+const mosaicSample = document.createElement('canvas')
+const mosaicSampleCtx = mosaicSample.getContext('2d', {willReadFrequently: true})
+const averageSample = document.createElement('canvas')
+const averageSampleCtx = averageSample.getContext('2d', {willReadFrequently: true})
+
+function averageColor(photo) {
+  const { img } = photo
+  if (!img || !img.width) return [128, 128, 128]
+  if (img.__average) return img.__average
+  averageSample.width = averageSample.height = 9
+  averageSampleCtx.clearRect(0, 0, 9, 9)
+  const fit = Math.max(9 / img.width, 9 / img.height)
+  const sw = 9 / fit
+  const sh = 9 / fit
+  averageSampleCtx.drawImage(img, (img.width - sw) / 2, (img.height - sh) / 2, sw, sh, 0, 0, 9, 9)
+  let r = 0, g = 0, b = 0
+  try {
+    const data = averageSampleCtx.getImageData(0, 0, 9, 9).data
+    for (let i = 0; i < data.length; i += 4) { r += data[i]; g += data[i + 1]; b += data[i + 2] }
+    const n = data.length / 4
+    r /= n; g /= n; b /= n
+  } catch {
+    r = g = b = 128
+  }
+  img.__average = [r, g, b]
+  return img.__average
+}
+
+function drawPhotomosaic(ctx, w, h, ordered) {
+  const reference = ordered[0]
+  const unit = Math.min(w, h)
+  const cols = Math.max(14, Math.min(56, Math.round(Math.sqrt(1000 * w / h))))
+  const rows = Math.max(1, Math.round(cols * h / w))
+  const cellW = w / cols
+  const cellH = h / rows
+  ctx.save()
+  ctx.fillStyle = '#0C0A08'
+  ctx.fillRect(0, 0, w, h)
+  if (!reference) { ctx.restore(); return [] }
+  const gridW = cols * 3
+  const gridH = rows * 3
+  mosaicSample.width = gridW
+  mosaicSample.height = gridH
+  mosaicSampleCtx.clearRect(0, 0, gridW, gridH)
+  const ref = reference.img
+  let referenceGrid = null
+  if (ref && ref.width) {
+    const fit = Math.max(gridW / ref.width, gridH / ref.height)
+    const sw = gridW / fit
+    const sh = gridH / fit
+    mosaicSampleCtx.drawImage(ref, (ref.width - sw) / 2, (ref.height - sh) / 2, sw, sh, 0, 0, gridW, gridH)
+    try { referenceGrid = mosaicSampleCtx.getImageData(0, 0, gridW, gridH).data } catch { referenceGrid = null }
+  }
+  const signatures = ordered.map(averageColor)
+  const tiles = []
+  const picks = new Array(rows * cols).fill(0)
+  for (let row = 0; row < rows; row++) {
+    for (let col = 0; col < cols; col++) {
+      let best = (col + row * 3) % ordered.length
+      if (referenceGrid) {
+        let r = 0, g = 0, b = 0
+        for (let dy = 0; dy < 3; dy++) {
+          for (let dx = 0; dx < 3; dx++) {
+            const i = ((row * 3 + dy) * gridW + col * 3 + dx) * 4
+            r += referenceGrid[i]; g += referenceGrid[i + 1]; b += referenceGrid[i + 2]
+          }
+        }
+        r /= 9; g /= 9; b /= 9
+        let bestDistance = Infinity
+        signatures.forEach((signature, index) => {
+          const dr = (signature[0] - r) * .9
+          const dg = (signature[1] - g) * 1.15
+          const db = (signature[2] - b) * .8
+          let distance = dr * dr + dg * dg + db * db
+          if (col > 0 && picks[row * cols + col - 1] === index) distance *= 1.22
+          if (row > 0 && picks[(row - 1) * cols + col] === index) distance *= 1.10
+          if (distance < bestDistance) { bestDistance = distance; best = index }
+        })
+      }
+      picks[row * cols + col] = best
+      const photo = ordered[best]
+      const { img } = photo
+      const x = col * cellW
+      const y = row * cellH
+      if (img && img.width) {
+        const fit = Math.max(cellW / img.width, cellH / img.height)
+        const sw = cellW / fit
+        const sh = cellH / fit
+        ctx.drawImage(img, (img.width - sw) * (photo.cropX ?? .5), (img.height - sh) * (photo.cropY ?? .5),
+          sw, sh, x, y, cellW + .6, cellH + .6)
+      } else {
+        ctx.fillStyle = '#1A1815'
+        ctx.fillRect(x, y, cellW + .6, cellH + .6)
+      }
+      tiles.push({ photo, x, y, w: cellW, h: cellH })
+    }
+  }
+  if (ref && ref.width) {
+    const fit = Math.max(w / ref.width, h / ref.height)
+    const sw = w / fit
+    const sh = h / fit
+    ctx.globalAlpha = .36
+    ctx.drawImage(ref, (ref.width - sw) / 2, (ref.height - sh) / 2, sw, sh, 0, 0, w, h)
+    ctx.globalAlpha = 1
+  }
+  ctx.restore()
+  return tiles
+}
+
 function mask(ctx, w, h) {
   const radius = Math.min(w, h) * .44
   ctx.save()
@@ -114,6 +442,13 @@ function draw(canvas, maxSide, composition) {
     : photos
   const gap = Number(element('gap').value) * unit / 1080
   const shade = element('shadow').checked
+  if (mode === 'exhibition' || mode === 'contactsheet' || mode === 'photomosaic') {
+    const poster = mode === 'exhibition' ? drawExhibition(ctx, w, h, ordered, { title, subtitle, gap })
+      : mode === 'contactsheet' ? drawContactSheet(ctx, w, h, ordered, { title, subtitle })
+        : drawPhotomosaic(ctx, w, h, ordered)
+    if (canvas === preview) previewTiles = poster
+    return
+  }
   ctx.save()
   const letterMask = mode === 'shape' && element('shape').value === 'letter'
   if (mode === 'shape' && !letterMask) mask(ctx, w, photoHeight)
@@ -228,8 +563,17 @@ function compositionTitle(composition) {
 function enterEditor() {
   view = 'editor'
   setMode(false)
+  revealCanvas()
   element('editor-title').focus()
 }
+
+function revealCanvas() {
+  if (preview.hidden) return
+  preview.classList.remove('reveal')
+  void preview.offsetWidth
+  preview.classList.add('reveal')
+}
+preview.addEventListener('animationend', () => preview.classList.remove('reveal'))
 
 for (const composition of compositions) {
   const button = document.createElement('button')
@@ -289,21 +633,156 @@ function selectPhoto(photo) {
     element('crop-y').disabled = photo.whole || ratio >= target
   }
 }
-preview.onclick = event => {
+function tileFromPoint(clientX, clientY) {
+  if (!previewTiles.length) return null
   const bounds = preview.getBoundingClientRect()
-  const x = (event.clientX - bounds.left) * preview.width / bounds.width
-  const y = (event.clientY - bounds.top) * preview.height / bounds.height
+  if (!bounds.width || !bounds.height) return null
+  const x = (clientX - bounds.left) * preview.width / bounds.width
+  const y = (clientY - bounds.top) * preview.height / bounds.height
   const tile = previewTiles.slice().reverse().find(t => {
     const dx = x - t.x - t.w / 2
     const dy = y - t.y - t.h / 2
     const angle = t.angle || 0
     return Math.abs(dx*Math.cos(angle)+dy*Math.sin(angle)) <= t.w/2 && Math.abs(dy*Math.cos(angle)-dx*Math.sin(angle)) <= t.h/2
   })
-  if (tile) {
-    selectPhoto(tile.photo)
+  if (!tile) return null
+  const angle = tile.angle || 0
+  const dx = x - tile.x - tile.w / 2
+  const dy = y - tile.y - tile.h / 2
+  const fx = (dx*Math.cos(angle) + dy*Math.sin(angle)) / tile.w + .5
+  const fy = (dy*Math.cos(angle) - dx*Math.sin(angle)) / tile.h + .5
+  return { tile, fx: Math.min(1, Math.max(0, fx)), fy: Math.min(1, Math.max(0, fy)) }
+}
+
+preview.onclick = event => {
+  const hit = tileFromPoint(event.clientX, event.clientY)
+  if (hit) {
+    selectPhoto(hit.tile.photo)
     element('photo-tools').scrollIntoView({block:'nearest'})
   }
 }
+
+/* ── 돋보기 루페 ── */
+const loupe = element('loupe')
+const loupeView = element('loupe-view')
+const loupeCtx = loupeView.getContext('2d')
+const loupeLabel = element('loupe-label')
+const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)')
+let loupeTarget = null
+let loupeX = 0
+let loupeY = 0
+let loupeFrame = 0
+let loupeActive = false
+let loupeRadius = 100
+
+function paintLoupe(tile, fx, fy) {
+  const size = loupeView.width
+  const { img } = tile.photo
+  loupeCtx.clearRect(0, 0, size, size)
+  loupeCtx.fillStyle = '#0B0908'
+  loupeCtx.fillRect(0, 0, size, size)
+  if (img && img.width) {
+    const fit = Math.max(tile.w / img.width, tile.h / img.height)
+    const sw = tile.w / fit
+    const sh = tile.h / fit
+    const sx = (img.width - sw) * (tile.photo.cropX ?? .5)
+    const sy = (img.height - sh) * (tile.photo.cropY ?? .5)
+    const span = Math.max(size * .12, Math.min(sw, sh) * .45)
+    const zx = Math.min(Math.max(sx + fx * sw - span / 2, sx), Math.max(sx, sx + sw - span))
+    const zy = Math.min(Math.max(sy + fy * sh - span / 2, sy), Math.max(sy, sy + sh - span))
+    loupeCtx.imageSmoothingQuality = 'high'
+    loupeCtx.drawImage(img, zx, zy, span, span, 0, 0, size, size)
+  }
+  loupeCtx.strokeStyle = 'rgba(12,10,8,.42)'
+  loupeCtx.lineWidth = size * .014
+  loupeCtx.beginPath()
+  loupeCtx.arc(size / 2, size / 2, size * .465, 0, Math.PI * 2)
+  loupeCtx.stroke()
+  loupeCtx.strokeStyle = 'rgba(255,250,240,.55)'
+  loupeCtx.lineWidth = size * .005
+  loupeCtx.beginPath()
+  loupeCtx.arc(size / 2, size / 2, size * .458, 0, Math.PI * 2)
+  loupeCtx.stroke()
+  loupeCtx.strokeStyle = 'rgba(12,10,8,.55)'
+  loupeCtx.lineWidth = size * .008
+  loupeCtx.beginPath()
+  loupeCtx.moveTo(size * .5, size * .44)
+  loupeCtx.lineTo(size * .5, size * .56)
+  loupeCtx.moveTo(size * .44, size * .5)
+  loupeCtx.lineTo(size * .56, size * .5)
+  loupeCtx.stroke()
+  loupeCtx.strokeStyle = 'rgba(255,250,240,.75)'
+  loupeCtx.lineWidth = size * .003
+  loupeCtx.stroke()
+}
+
+function placeLoupe() {
+  loupe.style.transform = `translate3d(${(loupeX - loupeRadius).toFixed(1)}px,${(loupeY - loupeRadius).toFixed(1)}px,0)`
+}
+
+function stepLoupe() {
+  const dx = loupeTarget.x - loupeX
+  const dy = loupeTarget.y - loupeY
+  const glide = !reduceMotion.matches && (Math.abs(dx) > .35 || Math.abs(dy) > .35)
+  if (glide) {
+    loupeX += dx * .3
+    loupeY += dy * .3
+    loupeFrame = requestAnimationFrame(stepLoupe)
+  } else {
+    loupeX = loupeTarget.x
+    loupeY = loupeTarget.y
+    loupeFrame = 0
+  }
+  placeLoupe()
+}
+
+function showLoupe(event) {
+  if (!loupeActive) {
+    loupeActive = true
+    loupeRadius = (loupe.offsetWidth || 200) / 2
+    loupe.hidden = false
+    void loupe.offsetWidth
+    loupe.classList.add('on')
+  }
+  const workmat = preview.parentElement
+  const bounds = workmat.getBoundingClientRect()
+  const px = Math.min(Math.max(event.clientX - bounds.left, loupeRadius + 6), Math.max(loupeRadius + 6, bounds.width - loupeRadius - 6))
+  const py = Math.min(Math.max(event.clientY - bounds.top, loupeRadius + 6), Math.max(loupeRadius + 6, bounds.height - loupeRadius - 6))
+  const first = !loupeTarget
+  loupeTarget = { x: px, y: py }
+  if (first) {
+    loupeX = px
+    loupeY = py
+    placeLoupe()
+  }
+  if (!loupeFrame) loupeFrame = requestAnimationFrame(stepLoupe)
+}
+
+function hideLoupe() {
+  if (!loupeActive) return
+  loupeActive = false
+  cancelAnimationFrame(loupeFrame)
+  loupeFrame = 0
+  loupeTarget = null
+  loupe.classList.remove('on')
+}
+
+function moveLoupe(event) {
+  if (slideMode || preview.hidden || !previewTiles.length) { hideLoupe(); return }
+  const hit = tileFromPoint(event.clientX, event.clientY)
+  if (!hit) { hideLoupe(); return }
+  paintLoupe(hit.tile, hit.fx, hit.fy)
+  const order = photos.indexOf(hit.tile.photo)
+  loupeLabel.textContent = order >= 0 ? `${order + 1} / ${photos.length}` : ''
+  showLoupe(event)
+}
+
+preview.addEventListener('pointermove', moveLoupe, { passive: true })
+preview.addEventListener('pointerdown', moveLoupe, { passive: true })
+preview.addEventListener('pointerleave', hideLoupe)
+preview.addEventListener('pointercancel', hideLoupe)
+preview.addEventListener('pointerup', event => { if (event.pointerType !== 'mouse') hideLoupe() })
+window.addEventListener('blur', hideLoupe)
 for (const [id, key] of [['crop-x','cropX'],['crop-y','cropY']]) {
   element(id).oninput = () => {
     if (!selectedPhoto) return
@@ -712,6 +1191,7 @@ for (const id of settings) {
   element(id).addEventListener('input', () => {
     if (id === 'color') backgroundMode = 'color'
     refresh()
+    if (id === 'layout') revealCanvas()
   })
   element(id).addEventListener('change', commit)
 }

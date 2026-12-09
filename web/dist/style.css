@@ -171,10 +171,29 @@ h2{font-size:1.02rem;letter-spacing:-.02em}
 .mode button[aria-pressed="true"]{border-bottom-color:var(--gold);color:var(--gold)}
 select{border:1px solid var(--line);border-radius:3px;background:var(--panel);padding:.55rem .45rem;color:var(--ivory)}
 .desk{display:grid;grid-template-columns:minmax(0,1fr) minmax(225px,270px);gap:clamp(16px,2.5vw,44px)}
-.workmat{display:grid;place-items:center;height:clamp(360px,58vh,700px);padding:clamp(12px,2vw,38px);min-width:0;
+.workmat{display:grid;place-items:center;height:clamp(360px,58vh,700px);padding:clamp(12px,2vw,38px);min-width:0;position:relative;
   border:1px solid rgba(242,236,225,.10);background:radial-gradient(72% 72% at 50% 38%,#1C1712 0%,#0C0A08 88%)}
 .workmat canvas,.workmat>img{max-width:100%;max-height:100%;object-fit:contain;width:auto;height:auto;min-height:0;box-shadow:0 24px 60px -24px #000,0 0 0 1px rgba(242,236,225,.07)}
 .workmat canvas{cursor:crosshair}
+
+/* compose reveal + glass loupe */
+@keyframes canvasReveal{0%{opacity:0;transform:translateY(10px) scale(.972);filter:blur(7px)}55%{filter:blur(1.5px)}100%{opacity:1;transform:none;filter:blur(0)}}
+.workmat canvas.reveal{animation:canvasReveal .82s cubic-bezier(.16,.86,.24,1) both}
+.loupe{position:absolute;left:0;top:0;width:200px;height:200px;border-radius:50%;pointer-events:none;z-index:6;
+  opacity:0;transform:translate3d(-999px,-999px,0);transition:opacity .26s ease,box-shadow .26s ease;
+  box-shadow:0 26px 52px -20px rgba(0,0,0,.9),0 0 0 1px rgba(242,236,225,.42),inset 0 0 0 1px rgba(255,255,255,.16);
+  background:#0B0908}
+.loupe.on{opacity:1}
+.loupe canvas{display:block;width:100%;height:100%;border-radius:50%;box-shadow:none}
+.loupe::after{content:"";position:absolute;inset:0;border-radius:50%;pointer-events:none;
+  background:radial-gradient(120% 120% at 24% 14%,rgba(255,250,240,.20),rgba(255,250,240,0) 46%),radial-gradient(100% 100% at 70% 88%,rgba(0,0,0,.24),transparent 62%);
+  box-shadow:inset 0 1px 2px rgba(255,255,255,.28),inset 0 -10px 22px rgba(0,0,0,.32)}
+.loupe-label{position:absolute;left:50%;top:calc(100% + 8px);transform:translateX(-50%);white-space:nowrap;
+  font:600 .68rem/1 var(--sans);letter-spacing:.14em;color:rgba(242,236,225,.82);padding:.32rem .6rem;border-radius:999px;
+  background:rgba(12,10,8,.72);border:1px solid rgba(242,236,225,.16);backdrop-filter:blur(8px)}
+.loupe-label:empty{display:none}
+@media(prefers-reduced-motion:reduce){.workmat canvas.reveal{animation:none}}
+@media(max-width:600px){.loupe{width:140px;height:140px}.loupe-label{font-size:.6rem;letter-spacing:.1em}}
 .inspector{overflow-y:auto;max-height:clamp(360px,58vh,700px);scrollbar-width:thin;padding:0 6px 8px 0}
 .inspector-head{border-bottom:1px solid rgba(210,180,134,.32);padding-bottom:8px}
 .inspector-head h2{font-family:var(--serif);font-weight:500;letter-spacing:.02em}

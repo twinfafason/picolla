@@ -7,8 +7,8 @@
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' fill='%230F0D0B'/%3E%3Ctext x='16' y='23' text-anchor='middle' font-family='Georgia,serif' font-size='20' fill='%23D2B486'%3EP%3C/text%3E%3C/svg%3E">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,400;0,500;0,600;1,400&family=Noto+Serif+KR:wght@300;400;600&display=swap">
-<link rel="stylesheet" href="style.css?v=21">
-<script src="app.js?v=10" defer></script>
+<link rel="stylesheet" href="style.css?v=22">
+<script src="app.js?v=11" defer></script>
 <script src="motion.js?v=1" defer></script></head>
 <body data-view="welcome">
 <header class="mast"><strong class="brand">PICOLLA</strong>
@@ -58,14 +58,14 @@
 <div class="mode" role="group" aria-label="작업 모드"><button id="collage-tab" aria-pressed="true">콜라주</button><button id="slides-tab" aria-pressed="false">슬라이드쇼</button></div>
 <div id="savebar"><select id="format" aria-label="저장 형식"><option value="png">PNG</option><option value="jpeg">JPEG</option></select><button class="primary" id="save" disabled>이미지 저장</button></div>
 <div id="playbar" hidden><button class="primary" id="play" disabled>슬라이드쇼 재생</button></div></div>
-<div class="desk"><div class="workmat"><canvas id="preview" aria-label="콜라주 미리보기. 사진 위치는 아래 사진 목록에서도 조절할 수 있습니다." hidden></canvas><img id="slide" alt="" hidden></div>
+<div class="desk"><div class="workmat"><canvas id="preview" aria-label="콜라주 미리보기. 사진 위치는 아래 사진 목록에서도 조절할 수 있습니다." hidden></canvas><img id="slide" alt="" hidden><div class="loupe" id="loupe" hidden aria-hidden="true"><canvas id="loupe-view" width="420" height="420"></canvas><span class="loupe-label" id="loupe-label"></span></div></div>
 <aside class="inspector"><div class="inspector-head"><h2>작품 설정</h2><div><button class="history" id="undo" aria-label="설정 실행 취소" title="설정 실행 취소" disabled>↶</button><button class="history" id="redo" aria-label="설정 다시 실행" title="설정 다시 실행" disabled>↷</button></div></div><div id="photo-tools" hidden><strong id="photo-name"></strong>
 <label>가로 위치<input type="range" id="crop-x" min="0" max="100" value="50"></label>
 <label>세로 위치<input type="range" id="crop-y" min="0" max="100" value="50"></label>
 <button id="make-lead">첫 사진으로 쓰기</button><button id="uncrop">사진 전체 담기</button><button id="remove-photo">작품에서 빼기</button><button id="close-tools" class="quiet">닫기</button></div>
 <div class="settings" id="settings">
 <section><h2>레이아웃</h2>
-<select id="layout" aria-label="레이아웃"><option value="mosaic">모자이크</option><option value="grid">그리드</option><option value="rows">행 맞춤</option><option value="columns">열 맞춤</option><option value="focus">가운데 강조</option><option value="stack">사진 더미</option><option value="magazine">잡지</option><option value="shape">모양</option><option value="wall">갤러리 월</option></select>
+<select id="layout" aria-label="레이아웃"><option value="mosaic">모자이크</option><option value="grid">그리드</option><option value="rows">행 맞춤</option><option value="columns">열 맞춤</option><option value="focus">가운데 강조</option><option value="stack">사진 더미</option><option value="magazine">잡지</option><option value="shape">모양</option><option value="wall">갤러리 월</option><option value="photomosaic">포토 모자이크</option><option value="exhibition">전시 포스터</option><option value="contactsheet">35mm 필름 시트</option></select>
 <label id="shapes" hidden>모양<select id="shape"><option value="heart">하트</option><option value="circle">원</option><option value="cross">십자가</option><option value="letter">글자</option></select></label>
 <label id="letters" hidden>모양 글자<input id="letter" maxlength="4" value="P"></label></section>
 <section><h2>크기</h2>
