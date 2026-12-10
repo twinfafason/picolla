@@ -1138,7 +1138,7 @@ function drawDiamond(ctx, w, h, ordered, source) {
   return tiles
 }
 
-/* ── 방사형 만다라 ── */
+/* ── 방사형 ── */
 function drawMandala(ctx, w, h, ordered, source) {
   const unit = Math.min(w, h)
   const cx = w / 2

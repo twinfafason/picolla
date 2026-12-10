@@ -27,7 +27,7 @@ button:disabled{opacity:.42;cursor:default}
 button:focus-visible,select:focus-visible,input:focus-visible,summary:focus-visible,a:focus-visible,[tabindex="-1"]:focus-visible{outline:2px solid var(--gold-soft);outline-offset:3px}
 .primary{background:var(--gold);color:#191410;border:1px solid var(--gold)}
 .primary:hover:enabled{background:var(--gold-soft);border-color:var(--gold-soft)}
-.quiet,.text-button,.history{border:0}
+.quiet,.text-button{border:0}
 .quiet:hover:enabled,.text-button:hover:enabled{color:var(--gold);text-decoration:underline}
 .text-button{padding:.4rem 0;text-decoration:underline;text-underline-offset:5px;font-size:.95rem}
 a{color:var(--gold)}
@@ -256,11 +256,22 @@ select{border:1px solid var(--line);border-radius:3px;background:var(--panel);pa
 .loupe-label:empty{display:none}
 @media(prefers-reduced-motion:reduce){.workmat canvas.reveal{animation:none}}
 @media(max-width:600px){.loupe{width:140px;height:140px}.loupe-label{font-size:.6rem;letter-spacing:.1em}}
-.inspector{overflow-y:auto;max-height:clamp(360px,58vh,700px);scrollbar-width:thin;padding:0 6px 8px 0}
+.inspector{overflow-y:auto;max-height:clamp(360px,58vh,700px);scrollbar-width:thin;padding:0 10px 8px 0;
+  background:
+    linear-gradient(#0F0D0B 35%,rgba(15,13,11,0)) local,
+    linear-gradient(rgba(15,13,11,0),#0F0D0B 65%) 0 100% local,
+    linear-gradient(to bottom,rgba(0,0,0,.55),rgba(0,0,0,0)) scroll,
+    linear-gradient(to top,rgba(0,0,0,.55),rgba(0,0,0,0)) 0 100% scroll;
+  background-repeat:no-repeat;background-size:100% 36px,100% 36px,100% 18px,100% 18px;
+  background-attachment:local,local,scroll,scroll}
 .inspector-head{border-bottom:1px solid rgba(210,180,134,.32);padding-bottom:8px}
 .inspector-head h2{font-family:var(--serif);font-weight:500;letter-spacing:.02em}
-.history{font-size:1.3rem;padding:.1rem .4rem;color:var(--muted)}
-.history:hover:enabled{color:var(--gold)}
+.history{display:inline-grid;place-items:center;width:30px;height:30px;padding:0;border:1px solid var(--line);
+  border-radius:50%;color:var(--muted)}
+.history svg{width:15px;height:15px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+#redo svg{transform:scaleX(-1)}
+.history:hover:enabled{color:var(--gold);border-color:var(--gold)}
+.history:disabled{opacity:.35}
 .settings>section{padding:13px 0;border-bottom:1px solid var(--line-soft)}
 .settings label{display:block}
 .settings section>h2,.split{font-size:.78rem;letter-spacing:.14em;text-transform:uppercase;color:rgba(242,236,225,.6);margin-bottom:6px;font-weight:500}

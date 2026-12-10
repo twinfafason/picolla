@@ -7,7 +7,7 @@
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' fill='%230F0D0B'/%3E%3Ctext x='16' y='23' text-anchor='middle' font-family='Georgia,serif' font-size='20' fill='%23D2B486'%3EP%3C/text%3E%3C/svg%3E">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,400;0,500;0,600;1,400&family=Noto+Serif+KR:wght@300;400;600&display=swap">
-<link rel="stylesheet" href="style.css?v=30">
+<link rel="stylesheet" href="style.css?v=31">
 <script src="app.js?v=20" defer></script>
 <script src="hero.js?v=1" defer></script>
 <script src="motion.js?v=2" defer></script>
@@ -46,7 +46,7 @@
 <div class="shot-slot" style="--i:2"><figure class="shot shot--paper"><img src="photos/hero-cross.jpg" alt="운동회 사진 수십 장을 십자가 모양으로 채운 콜라주"><figcaption>모양 · 십자가</figcaption></figure></div>
 <div class="shot-slot" style="--i:3"><figure class="shot shot--glass"><img src="photos/hero-grid.jpg" alt="예배 사진 수백 장을 그리드 구도로 채운 콜라주"><figcaption>그리드 · 500장</figcaption></figure></div>
 <div class="shot-slot" style="--i:4"><figure class="shot shot--glass"><img src="photos/hero-honeycomb.jpg" alt="여행 사진 스무 장을 육각 벌집 구도로 채운 콜라주"><figcaption>육각 벌집 · 20장</figcaption></figure></div>
-<div class="shot-slot" style="--i:5"><figure class="shot shot--glass"><img src="photos/hero-mandala.jpg" alt="여행 사진 스무 장을 만다라 구도로 채운 콜라주"><figcaption>만다라 · 20장</figcaption></figure></div>
+<div class="shot-slot" style="--i:5"><figure class="shot shot--glass"><img src="photos/hero-mandala.jpg" alt="여행 사진 스무 장을 방사형 구도로 채운 콜라주"><figcaption>방사형 · 20장</figcaption></figure></div>
 </div>
 <svg class="ribbon-lip" aria-hidden="true" focusable="false"><path class="band-lip"/></svg>
 <figcaption class="sr-only">PICOLLA로 완성한 콜라주 작품 예시 여섯 점</figcaption>
@@ -156,7 +156,7 @@
 <li><button data-layout="golden"><img src="showcase/layout-golden.jpg" alt="황금비율 구도 예시" loading="lazy" width="900" height="675"><span>황금비율</span></button></li>
 <li><button data-layout="honeycomb"><img src="showcase/layout-honeycomb.jpg" alt="육각 벌집 구도 예시" loading="lazy" width="900" height="675"><span>육각 벌집</span></button></li>
 <li><button data-layout="diamond"><img src="showcase/layout-diamond.jpg" alt="마름모 격자 구도 예시" loading="lazy" width="900" height="675"><span>마름모 격자</span></button></li>
-<li><button data-layout="mandala"><img src="showcase/layout-mandala.jpg" alt="만다라 구도 예시" loading="lazy" width="900" height="675"><span>만다라</span></button></li>
+<li><button data-layout="mandala"><img src="showcase/layout-mandala.jpg" alt="방사형 구도 예시" loading="lazy" width="900" height="675"><span>방사형</span></button></li>
 <li><button data-layout="grid"><img src="showcase/layout-grid.jpg" alt="그리드 구도 예시" loading="lazy" width="900" height="675"><span>그리드</span></button></li>
 <li><button data-layout="rows"><img src="showcase/layout-rows.jpg" alt="행 맞춤 구도 예시" loading="lazy" width="900" height="675"><span>행 맞춤</span></button></li>
 <li><button data-layout="columns"><img src="showcase/layout-columns.jpg" alt="열 맞춤 구도 예시" loading="lazy" width="900" height="675"><span>열 맞춤</span></button></li>
@@ -247,20 +247,20 @@
 <div class="edit-bar"><div><button id="back-proofs" class="text-button">구도 다시 보기</button><h1 class="project-name" id="editor-title" tabindex="-1"></h1></div>
 <div id="savebar"><select id="format" aria-label="저장 형식"><option value="png">PNG</option><option value="jpeg">JPEG</option></select><button class="primary" id="save" disabled>이미지 저장</button></div></div>
 <div class="desk"><div class="workmat"><canvas id="preview" aria-label="콜라주 미리보기. 사진을 누르면 위치를 조절할 수 있습니다." hidden></canvas><div class="loupe" id="loupe" hidden aria-hidden="true"><canvas id="loupe-view" width="420" height="420"></canvas><span class="loupe-label" id="loupe-label"></span></div></div>
-<aside class="inspector"><div class="inspector-head"><h2>작품 설정</h2><div><button class="history" id="undo" aria-label="설정 실행 취소" title="설정 실행 취소" disabled>↶</button><button class="history" id="redo" aria-label="설정 다시 실행" title="설정 다시 실행" disabled>↷</button></div></div><div id="photo-tools" hidden><strong id="photo-name"></strong>
+<aside class="inspector"><div class="inspector-head"><h2>작품 설정</h2><div><button class="history" id="undo" aria-label="설정 실행 취소" title="설정 실행 취소" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/></svg></button><button class="history" id="redo" aria-label="설정 다시 실행" title="설정 다시 실행" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/></svg></button></div></div><div id="photo-tools" hidden><strong id="photo-name"></strong>
 <label>가로 위치<input type="range" id="crop-x" min="0" max="100" value="50"></label>
 <label>세로 위치<input type="range" id="crop-y" min="0" max="100" value="50"></label>
 <button id="make-lead">첫 사진으로 쓰기</button><button id="uncrop">사진 전체 담기</button><button id="remove-photo">작품에서 빼기</button><button id="close-tools" class="quiet">닫기</button></div>
 <div class="settings" id="settings">
 <section><h2>구도</h2>
-<select id="layout" aria-label="구도"><optgroup label="에디토리얼 · 화보"><option value="mosaic">큰 사진</option><option value="magazine">잡지</option><option value="exhibition">전시 포스터</option><option value="frontpage">신문 1면</option><option value="triptych">3폭 트립틱</option><option value="spread">양면 화보</option></optgroup><optgroup label="아날로그 · 필름"><option value="stack">사진 더미</option><option value="contactsheet">35mm 필름 시트</option><option value="polaroid">폴라로이드</option><option value="filmstrip">영화 필름</option><option value="stamp">우표 시트</option><option value="fandeck">부채꼴 카드</option></optgroup><optgroup label="기하학 · 조형"><option value="shape">모양</option><option value="diagonal">대각선 띠</option><option value="golden">황금비율</option><option value="honeycomb">육각 벌집</option><option value="diamond">마름모 격자</option><option value="mandala">만다라</option></optgroup><optgroup label="격자 · 아카이브"><option value="grid">그리드</option><option value="rows">행 맞춤</option><option value="columns">열 맞춤</option><option value="focus">가운데 강조</option><option value="wall">갤러리 월</option><option value="timeline">타임라인</option></optgroup></select>
+<select id="layout" aria-label="구도"><optgroup label="에디토리얼 · 화보"><option value="mosaic">큰 사진</option><option value="magazine">잡지</option><option value="exhibition">전시 포스터</option><option value="frontpage">신문 1면</option><option value="triptych">3폭 트립틱</option><option value="spread">양면 화보</option></optgroup><optgroup label="아날로그 · 필름"><option value="stack">사진 더미</option><option value="contactsheet">35mm 필름 시트</option><option value="polaroid">폴라로이드</option><option value="filmstrip">영화 필름</option><option value="stamp">우표 시트</option><option value="fandeck">부채꼴 카드</option></optgroup><optgroup label="기하학 · 조형"><option value="shape">모양</option><option value="diagonal">대각선 띠</option><option value="golden">황금비율</option><option value="honeycomb">육각 벌집</option><option value="diamond">마름모 격자</option><option value="mandala">방사형</option></optgroup><optgroup label="격자 · 아카이브"><option value="grid">그리드</option><option value="rows">행 맞춤</option><option value="columns">열 맞춤</option><option value="focus">가운데 강조</option><option value="wall">갤러리 월</option><option value="timeline">타임라인</option></optgroup></select>
 <label id="shapes" hidden>모양<select id="shape"><option value="heart">하트</option><option value="circle">원</option><option value="cross">십자가</option><option value="letter">글자</option></select></label>
-<label id="letters" hidden>모양 글자<input id="letter" maxlength="4" value="P"></label></section>
+<label id="letters" hidden>모양 글자<input id="letter" maxlength="14" value="P"></label></section>
 <section><h2>크기</h2>
 <select id="size" aria-label="작품 크기"><option value="1080,1350">인스타</option><option value="1080,1920">스토리</option><option value="1080,1080">정사각</option><option value="1920,1080">16:9</option><option value="1800,1200" selected>사진 인화</option><option value="1600,1200">4:3</option><option value="2480,3508">A4 세로</option><option value="3508,2480">A4 가로</option></select></section>
 <section class="titles"><h2>제목</h2><input id="title" aria-label="제목" maxlength="80" placeholder="앨범 제목"><input id="subtitle" aria-label="작은 글" maxlength="100" placeholder="날짜 또는 장소"></section>
 <section><label for="gap" class="split">간격 <output id="gap-value">8</output></label><input id="gap" type="range" min="0" max="40" value="8"></section>
-<section><h2>배경</h2><div class="swatches" id="swatches"><label class="custom" id="custom-swatch" title="직접 고르기"><span class="dot" id="custom-dot"></span><span class="plus" aria-hidden="true">+</span><input id="color" type="color" value="#ffffff" aria-label="사용자 지정 배경색"></label></div></section>
+<section><h2>배경</h2><div class="swatches" id="swatches"><label class="custom" id="custom-swatch" title="직접 고르기"><span class="dot" id="custom-dot"></span><span class="plus" aria-hidden="true">+</span><input id="color" type="color" value="#29292c" aria-label="사용자 지정 배경색"></label></div></section>
 <section><h2>분위기</h2><div class="choices moods" id="filter-tiles"></div>
 <select id="filter" hidden><option value="none">원본</option><option value="sepia(.32) saturate(.82)">세피아</option><option value="grayscale(1)">흑백</option><option value="contrast(1.16) saturate(.75)">영화</option></select></section>
 <section><h2>옵션</h2><div class="options"><label><input type="checkbox" id="shadow"> 그림자</label><label><input type="checkbox" id="date"> 날짜 인쇄</label><label><input type="checkbox" id="sort"> 수정 날짜순</label></div><button id="reset" class="reset">↶ &nbsp; 처음 상태로</button></section>
