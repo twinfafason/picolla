@@ -7,8 +7,8 @@
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' fill='%230F0D0B'/%3E%3Ctext x='16' y='23' text-anchor='middle' font-family='Georgia,serif' font-size='20' fill='%23D2B486'%3EP%3C/text%3E%3C/svg%3E">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,400;0,500;0,600;1,400&family=Noto+Serif+KR:wght@300;400;600&display=swap">
-<link rel="stylesheet" href="style.css?v=25">
-<script src="app.js?v=15" defer></script>
+<link rel="stylesheet" href="style.css?v=26">
+<script src="app.js?v=16" defer></script>
 <script src="motion.js?v=2" defer></script>
 <script src="showcase.js?v=2" defer></script></head>
 <body data-view="welcome">
@@ -214,6 +214,12 @@
 <ul id="photos" aria-label="콜라주에 포함된 사진"></ul>
 
 </section><p id="status" role="status"></p><button id="restore-photo" class="text-button" hidden>사진 되돌리기</button></main>
+<dialog id="folder-dialog" aria-labelledby="import-title">
+<form method="dialog"><button aria-label="닫기">×</button></form>
+<h2 id="import-title">폴더 열기</h2>
+<p>폴더를 선택하면 브라우저가 폴더 전체에 접근할지 묻습니다. 사진을 불러오려면 권한을 허용해 주세요. 허용하면 이미지 파일만 처리합니다.</p>
+<button id="choose-folder">폴더 선택</button>
+</dialog>
 <dialog id="folder-review" aria-labelledby="review-name"><form method="dialog">
 <h2 id="review-name"></h2><p id="review-counts"></p>
 <label><input type="checkbox" id="include-nested" checked> 하위 폴더 사진 포함</label>

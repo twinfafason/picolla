@@ -1148,10 +1148,12 @@ async function addPhotos(files, folders = [], sample = false) {
 }
 
 element('pick').onclick = element('add').onclick = () => element('files').click()
+const folderDialog = element('folder-dialog')
 const directoryInput = element('directory')
-element('start').onclick = element('open-folder').onclick = () => {
+element('start').onclick = element('open-folder').onclick = () => folderDialog.showModal()
+element('choose-folder').onclick = () => {
   if ('webkitdirectory' in directoryInput) directoryInput.click()
-  else element('files').click()
+  else { folderDialog.close(); element('files').click() }
 }
 const sampleFiles = ['coast', 'street', 'market', 'sea']
 async function loadSamples() {
@@ -1213,6 +1215,7 @@ directoryInput.onchange = () => {
   const selected = Array.from(directoryInput.files)
   directoryInput.value = ''
   if (!selected.length) return
+  folderDialog.close()
   const name = selected[0].webkitRelativePath.split('/')[0]
   const scan = selected.filter(isImage).map(file => ({
     path: file.webkitRelativePath.split('/').slice(1, -1).join('/'),
@@ -1230,6 +1233,7 @@ const stage = element('stage')
 document.ondragover = event => { event.preventDefault(); stage.classList.add('drag') }
 stage.ondragleave = () => stage.classList.remove('drag')
 document.ondrop = event => {
+  if (folderDialog.open) folderDialog.close()
   event.preventDefault()
   stage.classList.remove('drag')
   const files = []

@@ -295,11 +295,13 @@ dialog .quiet:hover:enabled{color:var(--gold)}
   .shot-slot:nth-child(3){--dy:-3%}
   .shot-slot:nth-child(4){--dy:-7.5%}
   .hero-actions{order:3;margin-top:auto;align-self:stretch;grid-template-columns:auto auto;padding-bottom:0;row-gap:.7rem}
-  #start{grid-row:1;grid-column:1/-1;justify-self:stretch;justify-content:space-between}
-  #pick{grid-row:2;grid-column:1;justify-self:start;display:inline-flex;align-items:center;gap:.8rem;
-    padding:.25rem 0;border:0;background:none;color:rgba(242,236,225,.78);
-    font-weight:500;font-size:.9rem;text-decoration:underline;text-underline-offset:5px;box-shadow:none}
-  #pick .arrow{display:none}
+  #pick{grid-row:1;grid-column:1/-1;justify-self:stretch;display:inline-flex;align-items:center;justify-content:space-between;gap:.8rem;
+    padding:1rem 1.4rem;border-radius:999px;background:var(--ivory);color:#191410;border:1px solid var(--ivory);
+    font-weight:600;font-size:1rem;text-decoration:none;box-shadow:0 18px 34px -20px rgba(242,236,225,.5)}
+  #pick .arrow{display:inline;color:#191410;font-weight:400}
+  #start{grid-row:2;grid-column:1;justify-self:start;border:0;background:none;padding:.25rem 0;color:rgba(242,236,225,.78);
+    text-decoration:underline;text-underline-offset:5px;font-weight:500;font-size:.88rem;box-shadow:none}
+  #start .arrow{display:none}
   #demo{grid-row:2;grid-column:2}
   .section-head{align-items:flex-start;flex-direction:column}
   .desk{grid-template-columns:minmax(0,1fr) 215px}
@@ -317,7 +319,7 @@ dialog .quiet:hover:enabled{color:var(--gold)}
   .proof strong{align-self:end;margin:0}
   .desk{display:flex;flex-direction:column;gap:16px}
   .workmat{height:39svh;max-height:none}
-  .inspector{height:auto;max-height:none;overflow:visible;border:1px solid var(--line);padding:12px}
+  .inspector{height:auto;max-height:230px;border:1px solid var(--line);padding:12px}
   .edit-bar{gap:.65rem}
   .edit-bar button,.edit-bar select{padding:.45rem .55rem}
   .edit-bar>div:first-child{flex-basis:100%}
