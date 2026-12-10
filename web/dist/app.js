@@ -1407,6 +1407,16 @@ function drawTimeline(ctx, w, h, ordered, source) {
   const bottom = h - unit * .075
   const axisX = w * .5
   const line = Math.max(1, unit * .0012)
+  const photoDate = photo => photo.exifDate || (photo.file.lastModified ? new Date(photo.file.lastModified) : null)
+  const fmt = d => `${d.getFullYear()}.${String(d.getMonth() + 1).padStart(2, '0')}.${String(d.getDate()).padStart(2, '0')}`
+  const stamps = ordered.map(photoDate).filter(Boolean)
+  const rangeLabel = stamps.length
+    ? (() => {
+        const min = fmt(new Date(Math.min(...stamps)))
+        const max = fmt(new Date(Math.max(...stamps)))
+        return min === max ? min : `${min}  –  ${max}`
+      })()
+    : ''
   ctx.strokeStyle = 'rgba(58,48,34,.35)'
   ctx.lineWidth = line
   ctx.beginPath()
@@ -1462,6 +1472,24 @@ function drawTimeline(ctx, w, h, ordered, source) {
         place(right, 'right')
         place(left, 'left')
       }
+    }
+    if (rangeLabel) {
+      ctx.font = `600 ${Math.round(unit * .0165)}px ${monoStack}`
+      ctx.textAlign = 'center'
+      ctx.textBaseline = 'middle'
+      const textW = ctx.measureText(rangeLabel).width
+      const padX = unit * .016
+      const pillH = unit * .032
+      const pillW = textW + padX * 2
+      const cy = h / 2
+      roundRect(ctx, axisX - pillW / 2, cy - pillH / 2, pillW, pillH, pillH / 2)
+      ctx.fillStyle = '#E5DCCA'
+      ctx.fill()
+      ctx.strokeStyle = 'rgba(58,48,34,.4)'
+      ctx.lineWidth = line
+      ctx.stroke()
+      ctx.fillStyle = '#4A3D28'
+      ctx.fillText(rangeLabel, axisX, cy + unit * .0015)
     }
     if (source.title.trim() || source.subtitle.trim()) {
       ctx.textAlign = 'left'
@@ -2053,6 +2081,57 @@ function showPhotos() {
 const imageExtension = /\.(?:avif|bmp|gif|heic|heif|ico|jfif|jpe?g|png|tiff?|webp)$/i
 const isImage = ({ name, type = '' }) => type.startsWith('image/') || imageExtension.test(name)
 
+// Minimal EXIF reader: pulls just DateTimeOriginal (falling back to DateTime)
+// out of a JPEG's APP1 segment, so the timeline composition can show when
+// the photos were actually taken instead of whenever the file happens to
+// have been last touched on disk. Reads from the original file, since the
+// app re-encodes every photo to WebP for memory, which drops all EXIF.
+async function readExifDate(file) {
+  try {
+    const buf = await file.slice(0, 131072).arrayBuffer()
+    const view = new DataView(buf)
+    if (view.getUint16(0) !== 0xFFD8) return null
+    let offset = 2
+    while (offset + 4 <= view.byteLength) {
+      const marker = view.getUint16(offset)
+      if ((marker & 0xFF00) !== 0xFF00) break
+      const segLength = view.getUint16(offset + 2)
+      if (marker === 0xFFE1 && offset + 4 + 6 <= view.byteLength && view.getUint32(offset + 4) === 0x45786966) {
+        const tiffStart = offset + 4 + 6
+        const little = view.getUint16(tiffStart) === 0x4949
+        const u16 = o => view.getUint16(o, little)
+        const u32 = o => view.getUint32(o, little)
+        const readIFD = ifdOffset => {
+          const count = u16(ifdOffset)
+          const entries = {}
+          for (let i = 0; i < count; i++) {
+            const entryOffset = ifdOffset + 2 + i * 12
+            entries[u16(entryOffset)] = { numValues: u32(entryOffset + 4), valueOffset: entryOffset + 8 }
+          }
+          return entries
+        }
+        const readAscii = entry => {
+          if (!entry) return null
+          const len = entry.numValues
+          const dataOffset = len <= 4 ? entry.valueOffset : tiffStart + u32(entry.valueOffset)
+          let str = ''
+          for (let i = 0; i < len - 1; i++) str += String.fromCharCode(view.getUint8(dataOffset + i))
+          return str
+        }
+        const ifd0 = readIFD(tiffStart + u32(tiffStart + 4))
+        const exifIFD = ifd0[0x8769] ? readIFD(tiffStart + u32(ifd0[0x8769].valueOffset)) : null
+        const dateStr = (exifIFD && readAscii(exifIFD[0x9003])) || readAscii(ifd0[0x0132])
+        const m = dateStr && dateStr.match(/^(\d{4}):(\d{2}):(\d{2}) (\d{2}):(\d{2}):(\d{2})/)
+        if (!m) return null
+        const [, Y, Mo, D, h, mi, s] = m.map(Number)
+        return new Date(Y, Mo - 1, D, h, mi, s)
+      }
+      offset += 2 + segLength
+    }
+  } catch {}
+  return null
+}
+
 function showFolders(folders) {
   const summary = element('folder-summary')
   summary.hidden = folders.length === 0
@@ -2172,6 +2251,7 @@ async function addPhotos(files, folders = [], sample = false) {
       const img = new Image()
       img.src = source
       await withTimeout(() => img.decode(), decodeTimeout, 'Image decode timed out')
+      const exifDate = await readExifDate(file)
       const scale = Math.min(1, 2560 / Math.max(img.naturalWidth, img.naturalHeight))
       const resized = document.createElement('canvas')
       resized.width = Math.max(1, Math.round(img.naturalWidth * scale))
@@ -2184,7 +2264,7 @@ async function addPhotos(files, folders = [], sample = false) {
       decoded.src = url
       try {
         await withTimeout(() => decoded.decode(), decodeTimeout, 'Image decode timed out')
-        loaded[index] = { file, img: decoded, url }
+        loaded[index] = { file, img: decoded, url, exifDate }
         added++
         if (folder) folder.counts.set(path, (folder.counts.get(path) || 0) + 1)
       } catch (error) {
