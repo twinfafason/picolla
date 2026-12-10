@@ -1893,7 +1893,7 @@ function refresh() {
   element('library').hidden = !hasPhotos || view === 'welcome'
   element('resume').hidden = !hasPhotos
   document.querySelectorAll('.project-name').forEach(node => { node.textContent = projectName || '나의 콜라주' })
-  element('open-folder').textContent = '폴더 열기'
+  element('open-folder').textContent = '사진 열기'
   element('add').textContent = '사진 고르기'
   if (view === 'proofs') {
     updateProofNavigation()
@@ -1928,7 +1928,8 @@ element('home').onclick = () => {
   selectPhoto(undefined)
   refresh()
   window.scrollTo(0, 0)
-  element('start').focus()
+  const homeTarget = element('browse') || element('home')
+  if (homeTarget) homeTarget.focus()
 }
 element('resume').onclick = () => enterEditor()
 
@@ -2345,7 +2346,7 @@ async function addPhotos(files, folders = [], sample = false) {
   const previousCount = photos.length
   const firstImport = !previousCount || replacingExample
   loading = true
-  const buttons = ['start', 'pick', 'add', 'open-folder', 'demo'].map(element)
+  const buttons = ['add', 'open-folder', 'demo'].map(element).filter(Boolean)
   buttons.forEach(button => button.disabled = true)
   refresh()
   let failed = 0
@@ -2465,10 +2466,10 @@ async function addPhotos(files, folders = [], sample = false) {
   if (added && firstImport) element(view === 'proofs' ? 'proof-title' : 'editor-title').focus()
 }
 
-element('pick').onclick = element('add').onclick = () => element('files').click()
+element('add').onclick = () => element('files').click()
 const folderDialog = element('folder-dialog')
 const directoryInput = element('directory')
-element('start').onclick = element('open-folder').onclick = () => folderDialog.showModal()
+element('open-folder').onclick = () => folderDialog.showModal()
 element('choose-folder').onclick = () => {
   if ('webkitdirectory' in directoryInput) directoryInput.click()
   else { folderDialog.close(); element('files').click() }

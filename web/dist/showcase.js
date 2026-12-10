@@ -34,10 +34,25 @@
   document.querySelectorAll('[data-layout]').forEach(button => {
     button.addEventListener('click', () => startWith(button))
   })
+  /* ── 첫 화면: 히어로 주 버튼은 작품 구경으로 ── */
+  const browse = $('browse')
+  const uses = $('uses')
+  if (browse && uses) {
+    browse.addEventListener('click', () => {
+      uses.scrollIntoView({ behavior: reduceMotion.matches ? 'auto' : 'smooth', block: 'start' })
+    })
+  }
+
   document.querySelectorAll('[data-open-folder]').forEach(button => {
     button.addEventListener('click', () => {
-      const opener = $('start')
+      const opener = $('open-folder')
       if (opener) opener.click()
+    })
+  })
+  document.querySelectorAll('[data-pick-photos]').forEach(button => {
+    button.addEventListener('click', () => {
+      const picker = $('add')
+      if (picker) picker.click()
     })
   })
 
