@@ -7,8 +7,9 @@
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' fill='%230F0D0B'/%3E%3Ctext x='16' y='23' text-anchor='middle' font-family='Georgia,serif' font-size='20' fill='%23D2B486'%3EP%3C/text%3E%3C/svg%3E">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,400;0,500;0,600;1,400&family=Noto+Serif+KR:wght@300;400;600&display=swap">
-<link rel="stylesheet" href="style.css?v=28">
-<script src="app.js?v=18" defer></script>
+<link rel="stylesheet" href="style.css?v=29">
+<script src="app.js?v=19" defer></script>
+<script src="hero.js?v=1" defer></script>
 <script src="motion.js?v=2" defer></script>
 <script src="showcase.js?v=2" defer></script></head>
 <body data-view="welcome">
@@ -19,39 +20,53 @@
 
 <div class="hero">
 <div class="wordmark" aria-hidden="true">PICOLLA</div>
-<div class="spotlight" aria-hidden="true"></div>
+<div class="hero-light" aria-hidden="true"></div>
+<div class="hero-floor" aria-hidden="true"></div>
+
+<figure class="ribbon" aria-label="이탈리아 여행 사진 여섯 장으로 만든 예시">
+<svg class="ribbon-band" aria-hidden="true" focusable="false">
+<defs>
+<linearGradient id="bandFace" x1="0" y1="0" x2=".16" y2="1"><stop offset="0" stop-color="#FFF8EC" stop-opacity=".30"/><stop offset=".26" stop-color="#FFEFD4" stop-opacity=".14"/><stop offset=".62" stop-color="#F2DDB8" stop-opacity=".055"/><stop offset="1" stop-color="#FFEFD4" stop-opacity="0"/></linearGradient>
+<linearGradient id="bandSheen" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FFFDF7" stop-opacity="0"/><stop offset=".45" stop-color="#FFF6E6" stop-opacity=".16"/><stop offset="1" stop-color="#FFF6E6" stop-opacity="0"/></linearGradient>
+<linearGradient id="bandLight" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="1440" y2="0"><stop offset="0" stop-color="#FFF2DC" stop-opacity=".22"/><stop offset=".30" stop-color="#FFF6E6" stop-opacity=".72"/><stop offset=".64" stop-color="#FFFAF0" stop-opacity="1"/><stop offset="1" stop-color="#FFFBF4" stop-opacity=".6"/></linearGradient>
+<linearGradient id="lipFace" x1="0" y1="1" x2="0" y2="0"><stop offset="0" stop-color="#FFF8EA" stop-opacity=".16"/><stop offset=".55" stop-color="#FFF3DC" stop-opacity=".07"/><stop offset="1" stop-color="#FFF3DC" stop-opacity="0"/></linearGradient>
+<filter id="bandBlur" x="-25%" y="-25%" width="150%" height="150%"><feGaussianBlur stdDeviation="34"/></filter>
+<filter id="bandSoft" x="-15%" y="-15%" width="130%" height="130%"><feGaussianBlur stdDeviation="3.4"/></filter>
+</defs>
+<path class="band-glow" filter="url(#bandBlur)"/>
+<path class="band-face"/>
+<path class="band-face2"/>
+<path class="band-sheen"/>
+<path class="band-edge" filter="url(#bandSoft)"/>
+<path class="band-under" filter="url(#bandSoft)"/>
+</svg>
+<div class="ribbon-track">
+<div class="shot-slot" style="--i:0"><figure class="shot shot--glass"><img src="photos/coast-terrace.jpg" alt="포지타노의 계단식 집들"><figcaption>POSITANO · ITALY</figcaption></figure></div>
+<div class="shot-slot" style="--i:1"><figure class="shot shot--glass"><img src="photos/street.jpg" alt="베네치아 골목 위로 널린 빨래"><figcaption>VENEZIA · ITALY</figcaption></figure></div>
+<div class="shot-slot" style="--i:2"><figure class="shot shot--paper"><img src="photos/coast.jpg" alt="바다가 내려다보이는 포지타노"><figcaption>POSITANO · ITALY</figcaption></figure></div>
+<div class="shot-slot" style="--i:3"><figure class="shot shot--glass"><img src="photos/market.jpg" alt="시칠리아 시장의 레몬"><figcaption>SICILIA · ITALY</figcaption></figure></div>
+<div class="shot-slot" style="--i:4"><figure class="shot shot--glass"><img src="photos/sea.jpg" alt="바닷가의 파라솔"><figcaption>AMALFI · ITALY</figcaption></figure></div>
+<div class="shot-slot" style="--i:5"><figure class="shot shot--glass"><img src="photos/vicolo.jpg" alt="베네치아 좁은 골목의 저녁빛"><figcaption>VENEZIA · ITALY</figcaption></figure></div>
+</div>
+<svg class="ribbon-lip" aria-hidden="true" focusable="false"><path class="band-lip"/></svg>
+<figcaption class="sr-only">이탈리아 여행 사진 여섯 장으로 만든 예시 앨범</figcaption>
+</figure>
 
 <div class="hero-copy">
 <p class="kicker">Curated in Seconds</p>
 <h1>수많은 순간,<br><span>한 권의 화보.</span></h1>
 <p class="lede">사진 폴더 하나면, 500장이 한 장의 화보가 됩니다.</p>
-</div>
-
-<figure class="ribbon" aria-label="이탈리아 여행 사진 네 장으로 만든 예시">
-<div class="ribbon-inner">
-<div class="ghost ghost-a" aria-hidden="true"></div>
-<div class="ghost ghost-b" aria-hidden="true"></div>
-<div class="ribbon-glass" aria-hidden="true"></div>
-<div class="ribbon-track">
-<div class="shot-slot" style="--i:0"><figure class="shot"><img src="photos/coast.jpg" alt="바다가 내려다보이는 포지타노"><figcaption>POSITANO · ITALY</figcaption></figure></div>
-<div class="shot-slot" style="--i:1"><figure class="shot"><img src="photos/street.jpg" alt="베네치아의 골목"><figcaption>VENEZIA · ITALY</figcaption></figure></div>
-<div class="shot-slot" style="--i:2"><figure class="shot"><img src="photos/market.jpg" alt="시칠리아 시장의 레몬"><figcaption>SICILIA · ITALY</figcaption></figure></div>
-<div class="shot-slot" style="--i:3"><figure class="shot"><img src="photos/sea.jpg" alt="바닷가의 파라솔"><figcaption>AMALFI · ITALY</figcaption></figure></div>
-</div>
-</div>
-<figcaption class="sr-only">이탈리아 여행 사진 네 장으로 만든 예시 앨범</figcaption>
-</figure>
-
-<div class="hero-stamp" aria-hidden="true">
-<div class="seal"><svg viewBox="0 0 120 120" role="presentation"><defs><path id="seal-ring" d="M60,60 m-45,0 a45,45 0 1,1 90,0 a45,45 0 1,1 -90,0"></path></defs><circle cx="60" cy="60" r="58" fill="none" stroke="rgba(210,180,134,.28)"></circle><circle cx="60" cy="60" r="34" fill="none" stroke="rgba(210,180,134,.22)"></circle><text font-family="Playfair Display,Georgia,serif" font-size="26" fill="#D2B486" text-anchor="middle" dominant-baseline="central">P</text><text font-size="8.4" letter-spacing="3.1" fill="rgba(242,236,225,.5)"><textPath href="#seal-ring">PICOLLA · PHOTO STUDIO · KOREA</textPath></text></svg></div>
-<p>이탈리아 여행 <span>사진 4장</span></p>
-</div>
-
 <div class="hero-actions">
 <button class="pill primary" id="start">폴더 열기<span class="arrow" aria-hidden="true">→</span></button>
 <button class="linkish" id="pick">사진 고르기<span class="arrow" aria-hidden="true">→</span></button>
 <button class="linkish" id="demo">예시로 해보기</button>
 <button class="linkish" id="resume" hidden>작업으로 돌아가기</button>
+</div>
+</div>
+
+<div class="hero-stamp" aria-hidden="true">
+<div class="seal"><svg viewBox="0 0 120 120" role="presentation"><defs><path id="seal-ring" d="M60,60 m-45,0 a45,45 0 1,1 90,0 a45,45 0 1,1 -90,0"></path></defs><circle cx="60" cy="60" r="58" fill="none" stroke="rgba(226,200,160,.5)"></circle><circle cx="60" cy="60" r="34" fill="none" stroke="rgba(226,200,160,.34)"></circle><text font-family="Playfair Display,Georgia,serif" font-size="26" fill="#D2B486" text-anchor="middle" dominant-baseline="central">P</text><text font-size="8.4" letter-spacing="3.1" fill="rgba(242,236,225,.68)"><textPath href="#seal-ring">PICOLLA · PHOTO STUDIO · KOREA</textPath></text></svg></div>
+<p>이탈리아 여행 <span>사진 6장</span></p>
 </div>
 </div>
 
