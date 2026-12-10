@@ -116,35 +116,64 @@ function squarify(weighted, x, y, w, h) {
 // so tweaking an unrelated setting doesn't reshuffle every tile): most
 // photos stay small, roughly a quarter get a modest bump, and about one in
 // six becomes a larger "feature" tile, scattered irregularly by the hash.
-function mosaicWeight(index) {
+// A handful of feature tiles reads as hand-laid with 20 photos; with 200 or
+// 500 the same rule makes dozens of giants and forces slivers beside them,
+// so the spread eases off as the set grows until the wall is even again.
+function mosaicWeight(index, count = 1) {
   const r = Math.abs(Math.sin(index * 12.9898 + 78.233) * 43758.5453) % 1
-  return r < .16 ? 2.3 + r * 1.6 : r < .42 ? 1.5 : 1
+  const raw = r < .16 ? 2.3 + r * 1.6 : r < .42 ? 1.5 : 1
+  const spread = count > 220 ? .1 : count > 90 ? .15 : count > 40 ? .55 : 1
+  return 1 + (raw - 1) * spread
 }
 
 function memoryWall(items, w, h) {
   if (!items.length) return []
-  const weighted = items.map((photo, index) => ({ photo, weight: mosaicWeight(index) }))
+  const weighted = items.map((photo, index) => ({ photo, weight: mosaicWeight(index, items.length) }))
   return squarify(weighted, 0, 0, w, h)
 }
 
+// Justified rows/columns: every photo keeps its own frame, each row is sized
+// so it fills the full width, and the rows are then stretched together to
+// fill the height. The photos are spread over the rows as evenly as the
+// count allows, so the last row is never left with a handful of photos that
+// would blow up wider (or taller) than every row above it.
 function justified(items, w, h, vertical) {
-  const groups = Math.max(1, Math.round(Math.sqrt(items.length * (vertical ? w / h : h / w))))
-  const perGroup = Math.ceil(items.length / groups)
-  const groupCount = Math.ceil(items.length / perGroup)
-  const cross = (vertical ? w : h) / groupCount
+  const count = items.length
+  if (!count) return []
+  const along = vertical ? h : w          // length each row fills
+  const side = vertical ? w : h           // length the rows stack over
+  const ratios = items.map(({ img }) => vertical ? img.height / img.width : img.width / img.height)
+  const span = ratios.reduce((sum, ratio) => sum + ratio, 0) || count
+  // Rows the set needs: at the height where every row fills the width, this
+  // many rows add up to the frame height (a count of photos alone would put
+  // the rows too tall and squash them).
+  const rows = Math.max(1, Math.min(count, Math.round(Math.sqrt(span * side / along))))
+  const base = Math.floor(count / rows)
+  const extra = count - base * rows
+  const bands = []
+  let index = 0
+  for (let row = 0; row < rows; row++) {
+    const size = base + (row < extra ? 1 : 0)
+    const group = items.slice(index, index + size)
+    const groupRatios = ratios.slice(index, index + size)
+    index += size
+    const total = groupRatios.reduce((sum, ratio) => sum + ratio, 0) || 1
+    bands.push({ group, ratios: groupRatios, cross: along / total })
+  }
+  const stack = bands.reduce((sum, band) => sum + band.cross, 0) || 1
+  const scale = side / stack
   const result = []
-  for (let start = 0; start < items.length; start += perGroup) {
-    const group = items.slice(start, start + perGroup)
-    const ratios = group.map(({ img }) => vertical ? img.height / img.width : img.width / img.height)
-    const total = ratios.reduce((sum, ratio) => sum + ratio, 0)
-    let offset = 0
-    group.forEach((photo, index) => {
-      const length = (vertical ? h : w) * ratios[index] / total
-      const band = start / perGroup * cross
-      result.push(vertical ? { photo, x: band, y: offset, w: cross, h: length }
-        : { photo, x: offset, y: band, w: length, h: cross })
-      offset += length
+  let offset = 0
+  for (const { group, ratios: bandRatios, cross } of bands) {
+    const size = cross * scale
+    let position = 0
+    group.forEach((photo, i) => {
+      const length = bandRatios[i] * cross
+      result.push(vertical ? { photo, x: offset, y: position, w: size, h: length }
+        : { photo, x: position, y: offset, w: length, h: size })
+      position += length
     })
+    offset += size
   }
   return result
 }
@@ -158,9 +187,11 @@ function layout(items, w, h, mode) {
     case 'shape': {
       const shapeName = element('shape').value
       // Letters are masked afterwards with a destination-in composite, so they
-      // keep the plain full-area grid. Heart/circle/cross are tiled to their
-      // own outline so no cell straddles the clip edge by more than a sliver.
-      return shapeName === 'letter' ? grid(items, 0, 0, w, h) : shapeGrid(items, w, h, shapeName)
+      // keep the plain full-area grid. The cross is filled block by block so
+      // every cell sits entirely inside the outline; heart/circle are tiled to
+      // their own outline so no cell straddles the clip edge by more than a sliver.
+      if (shapeName === 'letter') return grid(items, 0, 0, w, h)
+      return shapeName === 'cross' ? crossGrid(items, w, h) : shapeGrid(items, w, h, shapeName)
     }
     case 'rows': return justified(items, w, h, false)
     case 'columns': return justified(items, w, h, true)
@@ -1657,7 +1688,51 @@ function mask(ctx, w, h) {
   ctx.translate(-w / 2, -h / 2)
 }
 
-// Tiles a heart/circle/cross composition over the shape's own bounding box
+// Tiles the cross's own three blocks — the vertical bar and the two arms —
+// instead of a rectangle trimmed by the outline. The blocks meet the outline
+// exactly, so no cell is ever cut in half by the mask and no photo is left
+// out, and each block gives its rows an equal share of its width, so a block
+// holding an odd photo count never stretches a last row.
+function crossGrid(items, w, h) {
+  if (!items.length) return []
+  const radius = Math.min(w, h) * .44
+  const arm = radius * 2 / 3          // arm width; the cross spans 3 arms each way
+  const cx = w / 2, cy = h / 2
+  const blocks = [
+    { x: cx - arm / 2, y: cy - arm * 1.5, w: arm, h: arm * 3 },
+    { x: cx - arm * 1.5, y: cy - arm / 2, w: arm, h: arm },
+    { x: cx + arm / 2, y: cy - arm / 2, w: arm, h: arm }
+  ]
+  // Both arms take the same count so the cross stays symmetric; the bar takes
+  // the rest, which keeps its photos the same size as the arms' on average.
+  const armCount = Math.min(Math.round(items.length / 5), Math.floor((items.length - 1) / 2))
+  const counts = [items.length - armCount * 2, armCount, armCount]
+  const tiles = []
+  let taken = 0
+  blocks.forEach((block, b) => {
+    const count = counts[b]
+    if (!count) return
+    const columns = Math.max(1, Math.round(Math.sqrt(count * block.w / block.h)))
+    const rows = Math.ceil(count / columns)
+    const base = Math.floor(count / rows)
+    const extra = count - base * rows
+    let y = block.y
+    let index = taken
+    for (let row = 0; row < rows; row++) {
+      const inRow = base + (row < extra ? 1 : 0)
+      const cellW = block.w / Math.max(1, inRow)
+      const cellH = block.h / rows
+      for (let col = 0; col < inRow && index < taken + count; col++) {
+        tiles.push({ photo: items[index++], x: block.x + col * cellW, y, w: cellW, h: cellH })
+      }
+      y += cellH
+    }
+    taken += count
+  })
+  return tiles.length ? tiles : grid(items, 0, 0, w, h)
+}
+
+// Tiles a heart/circle composition over the shape's own bounding box
 // (instead of the whole canvas) and drops any cell whose center falls
 // outside the outline, so the global clip only ever trims a cell's edge
 // rather than cutting a tile roughly in half.
