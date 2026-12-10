@@ -259,6 +259,71 @@ function paintVignette(ctx, w, h, strength = .34) {
   ctx.restore()
 }
 
+/* ── 스튜디오 배경 (가죽 질감 · 조명) ── */
+let leatherTile
+function leatherPattern(ctx) {
+  if (!leatherTile) {
+    const size = 240
+    leatherTile = document.createElement('canvas')
+    leatherTile.width = leatherTile.height = size
+    const lctx = leatherTile.getContext('2d')
+    lctx.fillStyle = '#808080'
+    lctx.fillRect(0, 0, size, size)
+    for (let i = 0; i < 46; i++) {
+      const bx = Math.random() * size
+      const by = Math.random() * size
+      const br = size * (.07 + Math.random() * .12)
+      const shade = 128 + (Math.random() - .5) * 64
+      const blot = lctx.createRadialGradient(bx, by, 0, bx, by, br)
+      blot.addColorStop(0, `rgba(${shade},${shade},${shade},.5)`)
+      blot.addColorStop(1, 'rgba(128,128,128,0)')
+      lctx.fillStyle = blot
+      lctx.beginPath()
+      lctx.arc(bx, by, br, 0, Math.PI * 2)
+      lctx.fill()
+    }
+    const data = lctx.getImageData(0, 0, size, size)
+    for (let i = 0; i < data.data.length; i += 4) {
+      const n = (Math.random() - .5) * 26
+      data.data[i] = Math.max(0, Math.min(255, data.data[i] + n))
+      data.data[i + 1] = Math.max(0, Math.min(255, data.data[i + 1] + n))
+      data.data[i + 2] = Math.max(0, Math.min(255, data.data[i + 2] + n))
+    }
+    lctx.putImageData(data, 0, 0)
+    lctx.strokeStyle = 'rgba(0,0,0,.08)'
+    lctx.lineWidth = 1
+    for (let i = 0; i < 6; i++) {
+      const y0 = Math.random() * size
+      lctx.beginPath()
+      lctx.moveTo(0, y0)
+      lctx.bezierCurveTo(size * .3, y0 + (Math.random() - .5) * 40, size * .7, y0 + (Math.random() - .5) * 40, size, y0 + (Math.random() - .5) * 20)
+      lctx.stroke()
+    }
+  }
+  return ctx.createPattern(leatherTile, 'repeat')
+}
+
+function paintStudioBackdrop(ctx, w, h, baseColor) {
+  ctx.save()
+  const cx = w * .5
+  const cy = h * .38
+  const r = Math.max(w, h) * .85
+  const base = ctx.createRadialGradient(cx, cy, 0, cx, cy, r)
+  base.addColorStop(0, shadeHex(baseColor, 22))
+  base.addColorStop(.55, baseColor)
+  base.addColorStop(1, shadeHex(baseColor, -26))
+  ctx.fillStyle = base
+  ctx.fillRect(0, 0, w, h)
+  ctx.globalCompositeOperation = 'overlay'
+  ctx.globalAlpha = .5
+  ctx.fillStyle = leatherPattern(ctx)
+  ctx.fillRect(0, 0, w, h)
+  ctx.globalAlpha = 1
+  ctx.globalCompositeOperation = 'source-over'
+  paintVignette(ctx, w, h, .3)
+  ctx.restore()
+}
+
 function roundRect(ctx, x, y, w, h, r) {
   const radius = Math.max(0, Math.min(r, Math.min(w, h) / 2))
   ctx.beginPath()
@@ -1707,8 +1772,14 @@ function draw(canvas, maxSide, composition) {
     ctx.restore()
   }
   ctx.globalCompositeOperation = 'destination-over'
-  ctx.fillStyle = background
-  if (backgroundMode !== 'transparent' || element('format').value === 'jpeg') ctx.fillRect(0, 0, w, h)
+  if (backgroundMode !== 'transparent' || element('format').value === 'jpeg') {
+    if (mode === 'grid') {
+      paintStudioBackdrop(ctx, w, h, background)
+    } else {
+      ctx.fillStyle = background
+      ctx.fillRect(0, 0, w, h)
+    }
+  }
   ctx.globalCompositeOperation = 'source-over'
   if (overlayTitle) {
     paintSlip(ctx, w, h, title, subtitle, 'center')
