@@ -934,6 +934,84 @@ function drawFilmstrip(ctx, w, h, ordered, source) {
   return tiles
 }
 
+function shadeHex(hex, amount) {
+  const n = parseInt(hex.slice(1), 16)
+  const clamp = v => Math.max(0, Math.min(255, v))
+  const r = clamp(((n >> 16) & 255) + amount)
+  const g = clamp(((n >> 8) & 255) + amount)
+  const b = clamp((n & 255) + amount)
+  return `rgb(${r},${g},${b})`
+}
+
+// 액자: each photo sits behind its own frame band and mat, like a print
+// bought from a photo studio rather than a loose photo taped to a page.
+function drawFramedGrid(ctx, w, h, ordered, source, style) {
+  const unit = Math.min(w, h)
+  ctx.save()
+  ctx.fillStyle = style.backdrop
+  ctx.fillRect(0, 0, w, h)
+  const tiles = []
+  const count = ordered.length
+  if (count) {
+    const margin = unit * .052
+    const cellGap = unit * .03
+    const innerW = Math.max(1, w - margin * 2)
+    const innerH = Math.max(1, h - margin * 2)
+    const columns = Math.max(1, Math.min(count, Math.round(Math.sqrt(count * innerW / innerH))))
+    const cells = grid(ordered, margin, margin, innerW, innerH, columns, cellGap / 2)
+    const frameW = Math.max(1, unit * style.frameWidth)
+    const matW = Math.max(1, unit * style.matWidth)
+    cells.forEach(({ photo, x, y, w: cw, h: ch }) => {
+      if (cw <= 0 || ch <= 0) return
+      ctx.save()
+      ctx.shadowColor = 'rgba(0,0,0,.4)'
+      ctx.shadowBlur = unit * .013
+      ctx.shadowOffsetY = unit * .006
+      const sheen = ctx.createLinearGradient(x, y, x + cw, y + ch)
+      sheen.addColorStop(0, shadeHex(style.frameColor, 18))
+      sheen.addColorStop(.55, style.frameColor)
+      sheen.addColorStop(1, shadeHex(style.frameColor, -22))
+      ctx.fillStyle = sheen
+      ctx.fillRect(x, y, cw, ch)
+      ctx.restore()
+      const mx = x + frameW, my = y + frameW, mw = cw - frameW * 2, mh = ch - frameW * 2
+      if (mw > 0 && mh > 0) {
+        ctx.fillStyle = style.matColor
+        ctx.fillRect(mx, my, mw, mh)
+      }
+      const ix = mx + matW, iy = my + matW, iw = mw - matW * 2, ih = mh - matW * 2
+      if (iw > 0 && ih > 0) {
+        fillPhoto(ctx, photo, ix, iy, iw, ih)
+        tiles.push({ photo, x: ix, y: iy, w: iw, h: ih })
+      }
+    })
+  }
+  ctx.restore()
+  paintSlip(ctx, w, h, source.title.trim(), source.subtitle.trim(), source.titlePlacement)
+  return tiles
+}
+
+/* ── 액자: 갤러리 블랙 ── */
+function drawFrameGallery(ctx, w, h, ordered, source) {
+  return drawFramedGrid(ctx, w, h, ordered, source, {
+    backdrop: '#111010', frameColor: '#1E1C19', frameWidth: .013, matColor: '#F5F0E6', matWidth: .024
+  })
+}
+
+/* ── 액자: 골드 라인 ── */
+function drawFrameGold(ctx, w, h, ordered, source) {
+  return drawFramedGrid(ctx, w, h, ordered, source, {
+    backdrop: '#15120E', frameColor: '#C9A765', frameWidth: .007, matColor: '#15120E', matWidth: .013
+  })
+}
+
+/* ── 액자: 월넛 우드 ── */
+function drawFrameWalnut(ctx, w, h, ordered, source) {
+  return drawFramedGrid(ctx, w, h, ordered, source, {
+    backdrop: '#0E0C0A', frameColor: '#5B3A24', frameWidth: .02, matColor: '#EDE3D0', matWidth: .018
+  })
+}
+
 /* ── 우표 시트 ── */
 function drawStamp(ctx, w, h, ordered, source) {
   const unit = Math.min(w, h)
@@ -1419,7 +1497,10 @@ const specialLayouts = {
   honeycomb: drawHoneycomb,
   diamond: drawDiamond,
   mandala: drawMandala,
-  timeline: drawTimeline
+  timeline: drawTimeline,
+  'frame-gallery': drawFrameGallery,
+  'frame-gold': drawFrameGold,
+  'frame-walnut': drawFrameWalnut
 }
 
 // The heart is drawn as two bezier curves with no closed-form bounding box,
