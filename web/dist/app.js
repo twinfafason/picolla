@@ -28,15 +28,21 @@ function showStatus(text) {
   statusTimer = setTimeout(() => { status.textContent = ''; statusTimer = 0 }, 4000)
 }
 
+// Every cell keeps the same width (w / columns). A short last row is not
+// stretched to span the full width on its own — it keeps normal-sized cells
+// and is centered instead, so only the trailing gap looks intentional.
 function grid(items, x, y, w, h, columns = Math.ceil(Math.sqrt(items.length * w / h)), gap = 0) {
   if (!items.length) return []
   columns = Math.max(1, Math.min(columns, items.length))
   const rows = Math.ceil(items.length / columns)
   const height = h / rows
+  const width = w / columns
   return items.map((photo, index) => {
     const row = Math.floor(index / columns)
-    const width = w / Math.min(columns, items.length - row * columns)
-    return { photo, x: x + index % columns * width + gap, y: y + row * height + gap,
+    const count = Math.min(columns, items.length - row * columns)
+    const center = (columns - count) * width / 2
+    const col = index % columns
+    return { photo, x: x + center + col * width + gap, y: y + row * height + gap,
       w: Math.max(1, width - 2 * gap), h: Math.max(1, height - 2 * gap) }
   })
 }
@@ -66,7 +72,12 @@ function overlapGrid(items, w, h) {
     for (let row = 0, start = 0; start < count; row++, start += perRow) {
       const group = ratios.slice(start, start + perRow)
       const avail = innerW - (row % 2 ? stagger : 0)
-      const height = avail / Math.max(.0001, spanOf(group))
+      // A short last row (fewer photos than perRow) is never stretched taller
+      // to force its few tiles across the full width — it borrows the row
+      // above's height and is centered instead when the tiles are painted.
+      const height = group.length < perRow && heights.length
+        ? heights[heights.length - 1]
+        : avail / Math.max(.0001, spanOf(group))
       heights.push(height)
       total += height
     }
@@ -85,7 +96,10 @@ function overlapGrid(items, w, h) {
   let y = margin + Math.max(0, (innerH - drawnH) / 2)
   plan.heights.forEach((rowH, row) => {
     const group = ratios.slice(index, index + plan.perRow)
-    let x = margin + (row % 2 ? stagger : 0)
+    const avail = innerW - (row % 2 ? stagger : 0)
+    const rowSpan = spanOf(group) * rowH
+    const center = Math.max(0, (avail - rowSpan) / 2)
+    let x = margin + (row % 2 ? stagger : 0) + center
     group.forEach(r => {
       const tileW = rowH * r
       tiles.push({photo: items[index++], x, y, w: tileW, h: rowH})
@@ -141,6 +155,13 @@ function layout(items, w, h, mode) {
   const inset = Math.min(w, h) * .035
   switch (mode) {
     case 'grid': return overlapGrid(items, w, h)
+    case 'shape': {
+      const shapeName = element('shape').value
+      // Letters are masked afterwards with a destination-in composite, so they
+      // keep the plain full-area grid. Heart/circle/cross are tiled to their
+      // own outline so no cell straddles the clip edge by more than a sliver.
+      return shapeName === 'letter' ? grid(items, 0, 0, w, h) : shapeGrid(items, w, h, shapeName)
+    }
     case 'rows': return justified(items, w, h, false)
     case 'columns': return justified(items, w, h, true)
     case 'wall': return grid(items, inset, inset, w - 2 * inset, h - 2 * inset, undefined, inset / 2)
@@ -1294,28 +1315,82 @@ const specialLayouts = {
   timeline: drawTimeline
 }
 
-function mask(ctx, w, h) {
-  const radius = Math.min(w, h) * .44
-  ctx.save()
-  ctx.translate(w / 2, h / 2)
-  ctx.beginPath()
-  switch (element('shape').value) {
-    case 'circle': ctx.arc(0, 0, radius, 0, Math.PI * 2); break
+// The heart is drawn as two bezier curves with no closed-form bounding box,
+// so its extent (at radius 1) is found once by sampling both curves.
+const heartUnitBBox = (() => {
+  const p0 = { x: 0, y: 1 }, c1 = { x: -2, y: -.35 }, c2 = { x: -.65, y: -1.48 }, p1 = { x: 0, y: -.47 }
+  const c3 = { x: .65, y: -1.48 }, c4 = { x: 2, y: -.35 }, p2 = { x: 0, y: 1 }
+  let minX = 0, maxX = 0, minY = 1, maxY = 1
+  const sample = (a, b, c, d) => {
+    for (let i = 1; i <= 48; i++) {
+      const t = i / 48, mt = 1 - t
+      const x = mt ** 3 * a.x + 3 * mt * mt * t * b.x + 3 * mt * t * t * c.x + t ** 3 * d.x
+      const y = mt ** 3 * a.y + 3 * mt * mt * t * b.y + 3 * mt * t * t * c.y + t ** 3 * d.y
+      if (x < minX) minX = x; if (x > maxX) maxX = x
+      if (y < minY) minY = y; if (y > maxY) maxY = y
+    }
+  }
+  sample(p0, c1, c2, p1)
+  sample(p1, c3, c4, p2)
+  return { x: minX, y: minY, w: maxX - minX, h: maxY - minY }
+})()
+
+// The clip path for a shape composition, in coordinates centered on (0,0),
+// plus its own tight bounding box (not the full canvas) so a photo grid can
+// be sized to the shape instead of to the whole frame.
+function shapeOutline(name, radius) {
+  const path = new Path2D()
+  const square = { x: -radius, y: -radius, w: radius * 2, h: radius * 2 }
+  switch (name) {
+    case 'circle':
+      path.arc(0, 0, radius, 0, Math.PI * 2)
+      return { path, bbox: square }
     case 'cross': {
       const n = radius / 3
       const points = [[-1,-3],[1,-3],[1,-1],[3,-1],[3,1],[1,1],[1,3],[-1,3],[-1,1],[-3,1],[-3,-1],[-1,-1]]
-      points.forEach(([x, y], i) => i ? ctx.lineTo(x * n, y * n) : ctx.moveTo(x * n, y * n))
-      break
+      points.forEach(([x, y], i) => i ? path.lineTo(x * n, y * n) : path.moveTo(x * n, y * n))
+      path.closePath()
+      return { path, bbox: square }
     }
     case 'heart':
-      ctx.moveTo(0, radius)
-      ctx.bezierCurveTo(-2 * radius, -.35 * radius, -.65 * radius, -1.48 * radius, 0, -.47 * radius)
-      ctx.bezierCurveTo(.65 * radius, -1.48 * radius, 2 * radius, -.35 * radius, 0, radius)
-      break
+      path.moveTo(0, radius)
+      path.bezierCurveTo(-2 * radius, -.35 * radius, -.65 * radius, -1.48 * radius, 0, -.47 * radius)
+      path.bezierCurveTo(.65 * radius, -1.48 * radius, 2 * radius, -.35 * radius, 0, radius)
+      path.closePath()
+      return { path, bbox: { x: heartUnitBBox.x * radius, y: heartUnitBBox.y * radius,
+        w: heartUnitBBox.w * radius, h: heartUnitBBox.h * radius } }
+    default:
+      return { path, bbox: square }
   }
-  ctx.closePath()
-  ctx.restore()
-  ctx.clip()
+}
+
+function mask(ctx, w, h) {
+  const radius = Math.min(w, h) * .44
+  const { path } = shapeOutline(element('shape').value, radius)
+  // Build the clip centered on the frame, then undo the translate so the
+  // tiles drawn afterwards can keep using plain top-left-origin coordinates.
+  // (No save/restore here: the clip is meant to stay until draw()'s own
+  // outer restore, once every tile for this composition has been painted.)
+  ctx.translate(w / 2, h / 2)
+  ctx.clip(path)
+  ctx.translate(-w / 2, -h / 2)
+}
+
+// Tiles a heart/circle/cross composition over the shape's own bounding box
+// (instead of the whole canvas) and drops any cell whose center falls
+// outside the outline, so the global clip only ever trims a cell's edge
+// rather than cutting a tile roughly in half.
+function shapeGrid(items, w, h, shapeName) {
+  if (!items.length) return []
+  const cx = w / 2, cy = h / 2
+  const radius = Math.min(w, h) * .44
+  const { path, bbox } = shapeOutline(shapeName, radius)
+  if (!shapeGrid._probe) shapeGrid._probe = document.createElement('canvas').getContext('2d')
+  const probe = shapeGrid._probe
+  const inside = (x, y) => probe.isPointInPath(path, x - cx, y - cy)
+  const tiles = grid(items, cx + bbox.x, cy + bbox.y, bbox.w, bbox.h)
+  const kept = tiles.filter(t => inside(t.x + t.w / 2, t.y + t.h / 2))
+  return kept.length ? kept : tiles
 }
 
 function draw(canvas, maxSide, composition) {
