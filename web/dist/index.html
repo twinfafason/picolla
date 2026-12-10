@@ -7,8 +7,8 @@
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' fill='%230F0D0B'/%3E%3Ctext x='16' y='23' text-anchor='middle' font-family='Georgia,serif' font-size='20' fill='%23D2B486'%3EP%3C/text%3E%3C/svg%3E">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,400;0,500;0,600;1,400&family=Noto+Serif+KR:wght@300;400;600&display=swap">
-<link rel="stylesheet" href="style.css?v=26">
-<script src="app.js?v=16" defer></script>
+<link rel="stylesheet" href="style.css?v=27">
+<script src="app.js?v=17" defer></script>
 <script src="motion.js?v=2" defer></script>
 <script src="showcase.js?v=2" defer></script></head>
 <body data-view="welcome">
@@ -57,7 +57,7 @@
 
 <div class="band" data-reveal>
 <p><strong>500장</strong> <span>한 번에 담습니다</span></p>
-<p><strong>12가지</strong> <span>구도로 담습니다</span></p>
+<p><strong>11가지</strong> <span>구도로 담습니다</span></p>
 <p><strong>1장</strong> <span>으로 남깁니다</span></p>
 </div>
 
@@ -120,10 +120,10 @@
 
 <section class="layouts" aria-labelledby="layouts-title">
 <header data-reveal>
-<h2 id="layouts-title">구도 열두 가지</h2>
+<h2 id="layouts-title">구도 열한 가지</h2>
 <p>사진 수와 분위기에 맞춰 고르세요.</p>
 </header>
-<ul class="strip" aria-label="구도 열두 가지">
+<ul class="strip" aria-label="구도 열한 가지">
 <li><button data-layout="mosaic"><img src="showcase/layout-mosaic.jpg" alt="큰 사진 구도 예시" loading="lazy" width="900" height="675"><span>큰 사진</span></button></li>
 <li><button data-layout="grid"><img src="showcase/layout-grid.jpg" alt="그리드 구도 예시" loading="lazy" width="900" height="675"><span>그리드</span></button></li>
 <li><button data-layout="rows"><img src="showcase/layout-rows.jpg" alt="행 맞춤 구도 예시" loading="lazy" width="900" height="675"><span>행 맞춤</span></button></li>
@@ -133,7 +133,6 @@
 <li><button data-layout="magazine"><img src="showcase/layout-magazine.jpg" alt="잡지 구도 예시" loading="lazy" width="900" height="675"><span>잡지</span></button></li>
 <li><button data-layout="shape" data-shape="heart"><img src="showcase/layout-shape.jpg" alt="모양 구도 예시" loading="lazy" width="900" height="675"><span>모양</span></button></li>
 <li><button data-layout="wall"><img src="showcase/layout-wall.jpg" alt="갤러리 월 구도 예시" loading="lazy" width="900" height="675"><span>갤러리 월</span></button></li>
-<li><button data-layout="photomosaic"><img src="showcase/layout-photomosaic.jpg" alt="사진 모자이크 구도 예시" loading="lazy" width="900" height="675"><span>사진 모자이크</span></button></li>
 <li><button data-layout="exhibition"><img src="showcase/layout-exhibition.jpg" alt="전시 포스터 구도 예시" loading="lazy" width="900" height="675"><span>전시 포스터</span></button></li>
 <li><button data-layout="contactsheet"><img src="showcase/layout-contactsheet.jpg" alt="35mm 필름 시트 구도 예시" loading="lazy" width="900" height="675"><span>35mm 필름 시트</span></button></li>
 </ul>
@@ -184,10 +183,10 @@
 
 <section id="proofs" hidden aria-labelledby="proof-title">
 <div class="section-head"><div><p class="project-name"></p><h1 id="proof-title" tabindex="-1">어떻게 담을까요?</h1></div></div>
-<div id="proof-list"></div><div class="proof-nav" aria-label="구도 비교"><button id="prev-proof">이전 구도</button><output id="proof-position" aria-live="polite">1 / 6</output><button id="next-proof">다음 구도</button></div></section>
+<div id="proof-list"></div><div class="proof-nav" aria-label="구도 비교"><button id="prev-proof">이전 구도</button><output id="proof-position" aria-live="polite">1 / 5</output><button id="next-proof">다음 구도</button></div></section>
 <section id="editor" hidden aria-label="콜라주 편집">
 <div class="edit-bar"><div><button id="back-proofs" class="text-button">구도 다시 보기</button><h1 class="project-name" id="editor-title" tabindex="-1"></h1></div>
-<div id="savebar"><select id="format" aria-label="저장 형식"><option value="png">PNG</option><option value="jpeg">JPEG</option></select><button class="primary" id="save" disabled>이미지 저장</button></div>
+<div id="savebar"><select id="format" aria-label="저장 형식"><option value="png">PNG</option><option value="jpeg">JPEG</option></select><button class="primary" id="save" disabled>이미지 저장</button></div></div>
 <div class="desk"><div class="workmat"><canvas id="preview" aria-label="콜라주 미리보기. 사진을 누르면 위치를 조절할 수 있습니다." hidden></canvas><div class="loupe" id="loupe" hidden aria-hidden="true"><canvas id="loupe-view" width="420" height="420"></canvas><span class="loupe-label" id="loupe-label"></span></div></div>
 <aside class="inspector"><div class="inspector-head"><h2>작품 설정</h2><div><button class="history" id="undo" aria-label="설정 실행 취소" title="설정 실행 취소" disabled>↶</button><button class="history" id="redo" aria-label="설정 다시 실행" title="설정 다시 실행" disabled>↷</button></div></div><div id="photo-tools" hidden><strong id="photo-name"></strong>
 <label>가로 위치<input type="range" id="crop-x" min="0" max="100" value="50"></label>
@@ -195,8 +194,7 @@
 <button id="make-lead">첫 사진으로 쓰기</button><button id="uncrop">사진 전체 담기</button><button id="remove-photo">작품에서 빼기</button><button id="close-tools" class="quiet">닫기</button></div>
 <div class="settings" id="settings">
 <section><h2>구도</h2>
-<select id="layout" aria-label="구도"><option value="mosaic">큰 사진</option><option value="grid">그리드</option><option value="rows">행 맞춤</option><option value="columns">열 맞춤</option><option value="focus">가운데 강조</option><option value="stack">사진 더미</option><option value="magazine">잡지</option><option value="shape">모양</option><option value="wall">갤러리 월</option><option value="photomosaic">사진 모자이크</option><option value="exhibition">전시 포스터</option><option value="contactsheet">35mm 필름 시트</option></select>
-<p id="grid-hint" class="setting-help" hidden>100장 이상은 크기가 다른 타일로 빈틈없이 담습니다.</p>
+<select id="layout" aria-label="구도"><option value="mosaic">큰 사진</option><option value="grid">그리드</option><option value="rows">행 맞춤</option><option value="columns">열 맞춤</option><option value="focus">가운데 강조</option><option value="stack">사진 더미</option><option value="magazine">잡지</option><option value="shape">모양</option><option value="wall">갤러리 월</option><option value="exhibition">전시 포스터</option><option value="contactsheet">35mm 필름 시트</option></select>
 <label id="shapes" hidden>모양<select id="shape"><option value="heart">하트</option><option value="circle">원</option><option value="cross">십자가</option><option value="letter">글자</option></select></label>
 <label id="letters" hidden>모양 글자<input id="letter" maxlength="4" value="P"></label></section>
 <section><h2>크기</h2>

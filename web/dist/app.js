@@ -15,7 +15,6 @@ const compositions = [
   {mode: 'mosaic', name: '한 장을 크게', note: '첫 사진을 중심에 놓는 구도'},
   {mode: 'rows', name: '나란히', note: '사진 비율을 살려 줄을 맞춘 구도'},
   {mode: 'magazine', name: '사진과 제목', note: '가로로 펼친 사진 아래에 제목을 담는 구도'},
-  {mode: 'photomosaic', name: '사진 모자이크', note: '작은 사진 수백 장으로 한 장을 다시 그리는 구도'},
   {mode: 'exhibition', name: '전시 포스터', note: '여백과 캡션을 갖춘 액자 구도'},
   {mode: 'contactsheet', name: '35mm 필름 시트', note: '퍼포레이션과 프레임 번호가 찍히는 구도'}
 ]
@@ -42,79 +41,69 @@ function grid(items, x, y, w, h, columns = Math.ceil(Math.sqrt(items.length * w 
   })
 }
 
-// Large folders use a filled modular grid: square, portrait, landscape and
-// occasional larger tiles. Every photo occupies whole cells, so no thin tail remains.
-function modularGrid(items, w, h) {
-  if (!items.length) return []
-  let blocksHigh = Math.max(1, Math.round(Math.sqrt(items.length * h / (3 * w))))
-  let blocksWide = Math.max(1, Math.round(items.length / (3 * blocksHigh)))
-  while (4 * blocksWide * blocksHigh < items.length) blocksWide++
-  while (2 * blocksWide * blocksHigh > items.length && blocksWide > 1) blocksWide--
-  while (2 * blocksWide * blocksHigh > items.length && blocksHigh > 1) blocksHigh--
-  const blocks = blocksWide * blocksHigh
-  const counts = Array(blocks).fill(3)
-  const order = Array.from({length: blocks}, (_, index) => index)
-    .sort((a, b) => (Math.imul(a + 1, 2654435761) >>> 0) - (Math.imul(b + 1, 2654435761) >>> 0))
-  const difference = items.length - 3 * blocks
-  for (let index = 0; index < Math.abs(difference); index++) counts[order[index]] = difference > 0 ? 4 : 2
-  const flexible = order.filter(index => counts[index] === 3)
-  const largeTiles = Math.min(Math.round(blocks * .08), Math.floor(flexible.length / 3))
-  for (let index = 0; index < largeTiles; index++) {
-    counts[flexible[index * 3]] = 1
-    counts[flexible[index * 3 + 1]] = 4
-    counts[flexible[index * 3 + 2]] = 4
-  }
-  const cellW = w / (blocksWide * 2)
-  const cellH = h / (blocksHigh * 2)
-  const result = []
-  let photoIndex = 0
-  const add = (x, y, width, height) => {
-    result.push({photo: items[photoIndex++], x, y, w: width, h: height})
-  }
-  for (let row = 0; row < blocksHigh; row++) for (let col = 0; col < blocksWide; col++) {
-    const x = col * cellW * 2
-    const y = row * cellH * 2
-    const variant = (row * 7 + col * 11) % 4
-    switch (counts[row * blocksWide + col]) {
-      case 1:
-        add(x, y, cellW * 2, cellH * 2)
-        break
-      case 2:
-        if (variant % 2) {
-          add(x, y, cellW * 2, cellH)
-          add(x, y + cellH, cellW * 2, cellH)
-        } else {
-          add(x, y, cellW, cellH * 2)
-          add(x + cellW, y, cellW, cellH * 2)
-        }
-        break
-      case 3:
-        if (variant === 0) {
-          add(x, y, cellW * 2, cellH)
-          add(x, y + cellH, cellW, cellH)
-          add(x + cellW, y + cellH, cellW, cellH)
-        } else if (variant === 1) {
-          add(x, y, cellW, cellH)
-          add(x + cellW, y, cellW, cellH)
-          add(x, y + cellH, cellW * 2, cellH)
-        } else if (variant === 2) {
-          add(x, y, cellW, cellH * 2)
-          add(x + cellW, y, cellW, cellH)
-          add(x + cellW, y + cellH, cellW, cellH)
-        } else {
-          add(x, y, cellW, cellH)
-          add(x, y + cellH, cellW, cellH)
-          add(x + cellW, y, cellW, cellH * 2)
-        }
-        break
-      default:
-        add(x, y, cellW, cellH)
-        add(x + cellW, y, cellW, cellH)
-        add(x, y + cellH, cellW, cellH)
-        add(x + cellW, y + cellH, cellW, cellH)
+// Grid keeps every photo's own frame (portrait stays portrait, landscape stays
+// landscape) and lets neighbouring frames lap slightly over each other, so the
+// seams look hand-laid instead of a rigid square lattice. Nothing is cropped square.
+function overlapGrid(items, w, h) {
+  const count = items.length
+  if (!count) return []
+  const ratio = photo => (photo.img && photo.img.width && photo.img.height ? photo.img.width / photo.img.height : 1)
+  const ratios = items.map(ratio)
+  const unit = Math.min(w, h)
+  const margin = unit * .026
+  const lap = .16
+  const stagger = unit * .022
+  const innerW = Math.max(1, w - margin * 2)
+  const innerH = Math.max(1, h - margin * 2)
+  const idealRows = Math.max(1, Math.round(Math.sqrt(count * innerH / innerW)))
+  const spanOf = group => group.reduce((total, r, index) => total + r * (index < group.length - 1 ? 1 - lap : 1), 0)
+  const plans = []
+  for (let rows = 1; rows <= Math.min(count, idealRows + 4); rows++) {
+    const perRow = Math.ceil(count / rows)
+    if (Math.ceil(count / perRow) !== rows) continue
+    const heights = []
+    let total = 0
+    for (let row = 0, start = 0; start < count; row++, start += perRow) {
+      const group = ratios.slice(start, start + perRow)
+      const avail = innerW - (row % 2 ? stagger : 0)
+      const height = avail / Math.max(.0001, spanOf(group))
+      heights.push(height)
+      total += height
     }
+    const rest = total - heights[heights.length - 1]
+    const needed = rest > 0 ? (total - innerH) / rest : 0
+    const score = needed >= 0 && needed <= .26 ? Math.abs(needed - .09) : 1 + Math.abs(needed)
+    plans.push({perRow, heights, total, needed, score})
   }
-  return result
+  if (!plans.length) return grid(items, 0, 0, w, h)
+  const plan = plans.reduce((best, next) => (next.score < best.score - .0001 ? next : best), plans[0])
+  const rest = plan.total - plan.heights[plan.heights.length - 1]
+  const vLap = rest > 0 ? Math.max(0, Math.min(.30, plan.needed)) : 0
+  const drawnH = plan.total - vLap * rest
+  const tiles = []
+  let index = 0
+  let y = margin + Math.max(0, (innerH - drawnH) / 2)
+  plan.heights.forEach((rowH, row) => {
+    const group = ratios.slice(index, index + plan.perRow)
+    let x = margin + (row % 2 ? stagger : 0)
+    group.forEach(r => {
+      const tileW = rowH * r
+      tiles.push({photo: items[index++], x, y, w: tileW, h: rowH})
+      x += tileW * (1 - lap)
+    })
+    y += rowH * (1 - vLap)
+  })
+  const minX = Math.min(...tiles.map(t => t.x))
+  const minY = Math.min(...tiles.map(t => t.y))
+  const maxX = Math.max(...tiles.map(t => t.x + t.w))
+  const maxY = Math.max(...tiles.map(t => t.y + t.h))
+  const fit = Math.min(1, innerW / Math.max(1, maxX - minX), innerH / Math.max(1, maxY - minY))
+  if (fit < 1) {
+    const cx = (minX + maxX) / 2
+    const cy = (minY + maxY) / 2
+    return tiles.map(t => ({photo: t.photo, x: (t.x - cx) * fit + w / 2, y: (t.y - cy) * fit + h / 2, w: t.w * fit, h: t.h * fit}))
+  }
+  return tiles
 }
 
 function justified(items, w, h, vertical) {
@@ -144,7 +133,7 @@ function layout(items, w, h, mode) {
   const [photo, ...rest] = items
   const inset = Math.min(w, h) * .035
   switch (mode) {
-    case 'grid': return items.length >= 100 ? modularGrid(items, w, h) : grid(items, 0, 0, w, h)
+    case 'grid': return overlapGrid(items, w, h)
     case 'rows': return justified(items, w, h, false)
     case 'columns': return justified(items, w, h, true)
     case 'wall': return grid(items, inset, inset, w - 2 * inset, h - 2 * inset, undefined, inset / 2)
@@ -377,116 +366,6 @@ function drawContactSheet(ctx, w, h, ordered, source) {
   return tiles
 }
 
-/* ── 포토 모자이크 ── */
-const mosaicSample = document.createElement('canvas')
-const mosaicSampleCtx = mosaicSample.getContext('2d', {willReadFrequently: true})
-const averageSample = document.createElement('canvas')
-const averageSampleCtx = averageSample.getContext('2d', {willReadFrequently: true})
-
-function averageColor(photo) {
-  const { img } = photo
-  if (!img || !img.width) return [128, 128, 128]
-  if (img.__average) return img.__average
-  averageSample.width = averageSample.height = 9
-  averageSampleCtx.clearRect(0, 0, 9, 9)
-  const fit = Math.max(9 / img.width, 9 / img.height)
-  const sw = 9 / fit
-  const sh = 9 / fit
-  averageSampleCtx.drawImage(img, (img.width - sw) / 2, (img.height - sh) / 2, sw, sh, 0, 0, 9, 9)
-  let r = 0, g = 0, b = 0
-  try {
-    const data = averageSampleCtx.getImageData(0, 0, 9, 9).data
-    for (let i = 0; i < data.length; i += 4) { r += data[i]; g += data[i + 1]; b += data[i + 2] }
-    const n = data.length / 4
-    r /= n; g /= n; b /= n
-  } catch {
-    r = g = b = 128
-  }
-  img.__average = [r, g, b]
-  return img.__average
-}
-
-function drawPhotomosaic(ctx, w, h, ordered) {
-  const reference = ordered[0]
-  const unit = Math.min(w, h)
-  const cols = Math.max(14, Math.min(56, Math.round(Math.sqrt(1000 * w / h))))
-  const rows = Math.max(1, Math.round(cols * h / w))
-  const cellW = w / cols
-  const cellH = h / rows
-  ctx.save()
-  ctx.fillStyle = '#0C0A08'
-  ctx.fillRect(0, 0, w, h)
-  if (!reference) { ctx.restore(); return [] }
-  const gridW = cols * 3
-  const gridH = rows * 3
-  mosaicSample.width = gridW
-  mosaicSample.height = gridH
-  mosaicSampleCtx.clearRect(0, 0, gridW, gridH)
-  const ref = reference.img
-  let referenceGrid = null
-  if (ref && ref.width) {
-    const fit = Math.max(gridW / ref.width, gridH / ref.height)
-    const sw = gridW / fit
-    const sh = gridH / fit
-    mosaicSampleCtx.drawImage(ref, (ref.width - sw) / 2, (ref.height - sh) / 2, sw, sh, 0, 0, gridW, gridH)
-    try { referenceGrid = mosaicSampleCtx.getImageData(0, 0, gridW, gridH).data } catch { referenceGrid = null }
-  }
-  const signatures = ordered.map(averageColor)
-  const tiles = []
-  const picks = new Array(rows * cols).fill(0)
-  for (let row = 0; row < rows; row++) {
-    for (let col = 0; col < cols; col++) {
-      let best = (col + row * 3) % ordered.length
-      if (referenceGrid) {
-        let r = 0, g = 0, b = 0
-        for (let dy = 0; dy < 3; dy++) {
-          for (let dx = 0; dx < 3; dx++) {
-            const i = ((row * 3 + dy) * gridW + col * 3 + dx) * 4
-            r += referenceGrid[i]; g += referenceGrid[i + 1]; b += referenceGrid[i + 2]
-          }
-        }
-        r /= 9; g /= 9; b /= 9
-        let bestDistance = Infinity
-        signatures.forEach((signature, index) => {
-          const dr = (signature[0] - r) * .9
-          const dg = (signature[1] - g) * 1.15
-          const db = (signature[2] - b) * .8
-          let distance = dr * dr + dg * dg + db * db
-          if (col > 0 && picks[row * cols + col - 1] === index) distance *= 1.22
-          if (row > 0 && picks[(row - 1) * cols + col] === index) distance *= 1.10
-          if (distance < bestDistance) { bestDistance = distance; best = index }
-        })
-      }
-      picks[row * cols + col] = best
-      const photo = ordered[best]
-      const { img } = photo
-      const x = col * cellW
-      const y = row * cellH
-      if (img && img.width) {
-        const fit = Math.max(cellW / img.width, cellH / img.height)
-        const sw = cellW / fit
-        const sh = cellH / fit
-        ctx.drawImage(img, (img.width - sw) * (photo.cropX ?? .5), (img.height - sh) * (photo.cropY ?? .5),
-          sw, sh, x, y, cellW + .6, cellH + .6)
-      } else {
-        ctx.fillStyle = '#1A1815'
-        ctx.fillRect(x, y, cellW + .6, cellH + .6)
-      }
-      tiles.push({ photo, x, y, w: cellW, h: cellH })
-    }
-  }
-  if (ref && ref.width) {
-    const fit = Math.max(w / ref.width, h / ref.height)
-    const sw = w / fit
-    const sh = h / fit
-    ctx.globalAlpha = .36
-    ctx.drawImage(ref, (ref.width - sw) / 2, (ref.height - sh) / 2, sw, sh, 0, 0, w, h)
-    ctx.globalAlpha = 1
-  }
-  ctx.restore()
-  return tiles
-}
-
 function mask(ctx, w, h) {
   const radius = Math.min(w, h) * .44
   ctx.save()
@@ -528,10 +407,9 @@ function draw(canvas, maxSide, composition) {
     : photos
   const gap = Number(element('gap').value) * unit / 1080
   const shade = element('shadow').checked
-  if (mode === 'exhibition' || mode === 'contactsheet' || mode === 'photomosaic') {
+  if (mode === 'exhibition' || mode === 'contactsheet') {
     const poster = mode === 'exhibition' ? drawExhibition(ctx, w, h, ordered, { title, subtitle, gap })
-      : mode === 'contactsheet' ? drawContactSheet(ctx, w, h, ordered, { title, subtitle })
-        : drawPhotomosaic(ctx, w, h, ordered)
+      : drawContactSheet(ctx, w, h, ordered, { title, subtitle })
     if (canvas === preview) previewTiles = poster
     return
   }
@@ -637,7 +515,6 @@ function refresh() {
   syncTiles()
   element('save').disabled = !hasPhotos || loading
   element('count').textContent = '사진 ' + photos.length + '장'
-  element('grid-hint').hidden = element('layout').value !== 'grid' || photos.length < 100
   element('shapes').hidden = element('layout').value !== 'shape'
   element('letters').hidden = element('shapes').hidden || element('shape').value !== 'letter'
   if (view === 'editor' && hasPhotos) {
@@ -1155,17 +1032,17 @@ element('choose-folder').onclick = () => {
   if ('webkitdirectory' in directoryInput) directoryInput.click()
   else { folderDialog.close(); element('files').click() }
 }
-const sampleFiles = ['coast', 'street', 'market', 'sea']
+const sampleFiles = Array.from({length: 20}, (_, index) => String(index + 1).padStart(2, '0') + '.jpg')
 async function loadSamples() {
   const scan = sampleFiles.map(name => ({
     path: '',
     read: async () => {
-      const response = await fetch('photos/' + name + '.jpg')
+      const response = await fetch('samples/' + name)
       if (!response.ok) throw new Error('Example photo unavailable')
-      return new File([await response.blob()], name + '.jpg', {type:'image/jpeg', lastModified:0})
+      return new File([await response.blob()], name, {type:'image/jpeg', lastModified:0})
     }
   }))
-  await addPhotos([], [{name:'이탈리아 여행', scan}], true)
+  await addPhotos([], [{name:'예시 사진 20장', scan}], true)
 }
 window.picollaStartWithLayout = async ({ mode, shape, letter } = {}) => {
   if (loading || !mode) return
