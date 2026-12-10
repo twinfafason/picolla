@@ -198,6 +198,67 @@ function paintCover(ctx, photo, x, y, width, height, filter) {
   ctx.imageSmoothingQuality = smooth
 }
 
+/* ── 필름 질감 (그레인 · 빛샘 · 비네트) ── */
+let grainTile
+function grainPattern(ctx) {
+  if (!grainTile) {
+    const size = 180
+    grainTile = document.createElement('canvas')
+    grainTile.width = grainTile.height = size
+    const gctx = grainTile.getContext('2d')
+    const data = gctx.createImageData(size, size)
+    for (let i = 0; i < data.data.length; i += 4) {
+      const v = 128 + (Math.random() - .5) * 2 * 64
+      data.data[i] = data.data[i + 1] = data.data[i + 2] = v
+      data.data[i + 3] = 255
+    }
+    gctx.putImageData(data, 0, 0)
+  }
+  return ctx.createPattern(grainTile, 'repeat')
+}
+
+function paintFilmGrain(ctx, x, y, w, h, opacity = .1) {
+  ctx.save()
+  ctx.beginPath()
+  ctx.rect(x, y, w, h)
+  ctx.clip()
+  ctx.globalCompositeOperation = 'overlay'
+  ctx.globalAlpha = opacity
+  ctx.fillStyle = grainPattern(ctx)
+  ctx.fillRect(x, y, w, h)
+  ctx.restore()
+}
+
+function paintLightLeak(ctx, x, y, w, h, side, strength = 1) {
+  ctx.save()
+  ctx.beginPath()
+  ctx.rect(x, y, w, h)
+  ctx.clip()
+  ctx.globalCompositeOperation = 'screen'
+  const cx = x + w * (side < 0 ? .06 : side > 0 ? .94 : .5)
+  const cy = y + h * (.35 + (side === 0 ? .3 : 0))
+  const r = Math.max(w, h) * .62
+  const leak = ctx.createRadialGradient(cx, cy, 0, cx, cy, r)
+  leak.addColorStop(0, `rgba(255,150,70,${.4 * strength})`)
+  leak.addColorStop(.45, `rgba(255,95,55,${.16 * strength})`)
+  leak.addColorStop(1, 'rgba(255,95,55,0)')
+  ctx.fillStyle = leak
+  ctx.fillRect(x, y, w, h)
+  ctx.restore()
+}
+
+function paintVignette(ctx, w, h, strength = .34) {
+  ctx.save()
+  ctx.globalCompositeOperation = 'multiply'
+  const r = Math.max(w, h) * .75
+  const vig = ctx.createRadialGradient(w / 2, h / 2, r * .45, w / 2, h / 2, r)
+  vig.addColorStop(0, 'rgba(255,255,255,1)')
+  vig.addColorStop(1, `rgba(${255 - strength * 255},${255 - strength * 255},${255 - strength * 255},1)`)
+  ctx.fillStyle = vig
+  ctx.fillRect(0, 0, w, h)
+  ctx.restore()
+}
+
 function roundRect(ctx, x, y, w, h, r) {
   const radius = Math.max(0, Math.min(r, Math.min(w, h) / 2))
   ctx.beginPath()
@@ -853,8 +914,9 @@ function drawFilmstrip(ctx, w, h, ordered, source) {
       const totalW = frameW * items.length + frameGap * (items.length - 1)
       let x = (w - totalW) / 2
       const imageY = y + (stripH - frameH) / 2
+      const filmFilter = [activeFilter(), 'contrast(1.16)', 'saturate(.84)', 'brightness(.96)', 'sepia(.1)'].filter(Boolean).join(' ')
       items.forEach(photo => {
-        fillPhoto(ctx, photo, x, imageY, frameW, frameH)
+        paintCover(ctx, photo, x, imageY, frameW, frameH, filmFilter)
         ctx.strokeStyle = 'rgba(255,255,255,.06)'
         ctx.lineWidth = Math.max(1, unit * .0008)
         ctx.strokeRect(x + .5, imageY + .5, Math.max(1, frameW - 1), Math.max(1, frameH - 1))
@@ -862,6 +924,10 @@ function drawFilmstrip(ctx, w, h, ordered, source) {
         x += frameW + frameGap
       })
     }
+    paintLightLeak(ctx, 0, 0, w, h, -1, .95)
+    paintLightLeak(ctx, 0, 0, w, h, 1, .5)
+    paintVignette(ctx, w, h, .32)
+    paintFilmGrain(ctx, 0, 0, w, h, .12)
   }
   ctx.restore()
   paintSlip(ctx, w, h, source.title.trim(), source.subtitle.trim(), source.titlePlacement)
