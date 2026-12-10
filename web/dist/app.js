@@ -47,84 +47,84 @@ function grid(items, x, y, w, h, columns = Math.ceil(Math.sqrt(items.length * w 
   })
 }
 
-// Grid keeps every photo's own frame (portrait stays portrait, landscape stays
-// landscape) and lets neighbouring frames lap slightly over each other, so the
-// seams look hand-laid instead of a rigid square lattice. Nothing is cropped square.
-function overlapGrid(items, w, h) {
-  const count = items.length
-  if (!count) return []
-  const ratio = photo => (photo.img && photo.img.width && photo.img.height ? photo.img.width / photo.img.height : 1)
-  const ratios = items.map(ratio)
-  const unit = Math.min(w, h)
-  const margin = unit * .026
-  const lap = .16
-  const stagger = unit * .022
-  const innerW = Math.max(1, w - margin * 2)
-  const innerH = Math.max(1, h - margin * 2)
-  const idealRows = Math.max(1, Math.round(Math.sqrt(count * innerH / innerW)))
-  const spanOf = group => group.reduce((total, r, index) => total + r * (index < group.length - 1 ? 1 - lap : 1), 0)
-  const plans = []
-  for (let rows = 1; rows <= Math.min(count, idealRows + 6); rows++) {
-    const perRow = Math.ceil(count / rows)
-    if (Math.ceil(count / perRow) !== rows) continue
-    const heights = []
-    let total = 0
-    for (let row = 0, start = 0; start < count; row++, start += perRow) {
-      const group = ratios.slice(start, start + perRow)
-      const avail = innerW - (row % 2 ? stagger : 0)
-      // A short last row (fewer photos than perRow) is never stretched taller
-      // to force its few tiles across the full width — it borrows the row
-      // above's height and is centered instead when the tiles are painted.
-      const height = group.length < perRow && heights.length
-        ? heights[heights.length - 1]
-        : avail / Math.max(.0001, spanOf(group))
-      heights.push(height)
-      total += height
-    }
-    const rest = total - heights[heights.length - 1]
-    const needed = rest > 0 ? (total - innerH) / rest : (total - innerH) / Math.max(1, innerH)
-    const score = needed >= 0 && needed <= .26 ? Math.abs(needed - .09) : 1 + Math.abs(needed)
-    plans.push({perRow, heights, total, needed, score})
-  }
-  if (!plans.length) return grid(items, 0, 0, w, h)
-  const plan = plans.reduce((best, next) => (next.score < best.score - .0001 ? next : best), plans[0])
-  const rest = plan.total - plan.heights[plan.heights.length - 1]
-  const vLap = rest > 0 ? Math.max(0, Math.min(.30, plan.needed)) : 0
-  const drawnH = plan.total - vLap * rest
+// Squarified treemap: recursively strips the remaining rectangle into rows
+// (always along its current shorter side) so that every tile stays close to
+// square, however many are left to place. A handful of photos get extra
+// weight so their tiles come out noticeably larger, which is what makes the
+// result read as an irregular, hand-built "memory wall" instead of a lattice
+// of same-sized cells. No photo is skipped and no two tiles overlap, so the
+// gap slider (which simply shrinks each returned tile a little) finally has
+// something real to show for 'grid' mode.
+function squarify(weighted, x, y, w, h) {
+  if (!weighted.length) return []
+  if (weighted.length === 1) return [{ photo: weighted[0].photo, x, y, w, h }]
+  const totalWeight = weighted.reduce((sum, it) => sum + it.weight, 0)
+  const scale = (w * h) / Math.max(.0001, totalWeight)
+  const queue = weighted.map(it => ({ photo: it.photo, area: Math.max(.01, it.weight * scale) }))
   const tiles = []
-  let index = 0
-  let y = margin + Math.max(0, (innerH - drawnH) / 2)
-  plan.heights.forEach((rowH, row) => {
-    const group = ratios.slice(index, index + plan.perRow)
-    const avail = innerW - (row % 2 ? stagger : 0)
-    const rowSpan = spanOf(group) * rowH
-    const center = Math.max(0, (avail - rowSpan) / 2)
-    let x = margin + (row % 2 ? stagger : 0) + center
-    group.forEach(r => {
-      const tileW = rowH * r
-      tiles.push({photo: items[index++], x, y, w: tileW, h: rowH})
-      x += tileW * (1 - lap)
-    })
-    y += rowH * (1 - vLap)
-  })
-  const minX = Math.min(...tiles.map(t => t.x))
-  const minY = Math.min(...tiles.map(t => t.y))
-  const maxX = Math.max(...tiles.map(t => t.x + t.w))
-  const maxY = Math.max(...tiles.map(t => t.y + t.h))
-  // 아주 적거나 아주 많은 장수에서는 고른 배치가 캔버스 한 줄로 Collapse될 수 있다.
-  // 그럴 때는 사진작은 칸을 고르게 채우는 격자로 돌아간다.
-  const covered = tiles.reduce((sum, t) => sum + t.w * t.h, 0) / Math.max(1, innerW * innerH)
-  if (maxY - minY < innerH * .72 || covered < .62) {
-    const columns = Math.max(1, Math.min(count, Math.round(Math.sqrt(count * innerW / innerH))))
-    return grid(items, margin, margin, innerW, innerH, columns, margin * .28)
+  let rect = { x, y, w, h }
+  const worst = (row, length) => {
+    const sum = row.reduce((s, it) => s + it.area, 0)
+    if (sum <= 0 || length <= 0) return Infinity
+    let max = 0, min = Infinity
+    for (const it of row) { if (it.area > max) max = it.area; if (it.area < min) min = it.area }
+    const sum2 = sum * sum, len2 = length * length
+    return Math.max((len2 * max) / sum2, sum2 / (len2 * min))
   }
-  const fit = Math.min(1, innerW / Math.max(1, maxX - minX), innerH / Math.max(1, maxY - minY))
-  if (fit < 1) {
-    const cx = (minX + maxX) / 2
-    const cy = (minY + maxY) / 2
-    return tiles.map(t => ({photo: t.photo, x: (t.x - cx) * fit + w / 2, y: (t.y - cy) * fit + h / 2, w: t.w * fit, h: t.h * fit}))
+  const layoutRow = row => {
+    const asColumn = rect.w >= rect.h
+    const length = Math.max(.01, asColumn ? rect.h : rect.w)
+    const sum = row.reduce((s, it) => s + it.area, 0)
+    const thickness = Math.max(.01, sum / length)
+    if (asColumn) {
+      let cy = rect.y
+      row.forEach(it => {
+        const itemH = it.area / thickness
+        tiles.push({ photo: it.photo, x: rect.x, y: cy, w: thickness, h: itemH })
+        cy += itemH
+      })
+      rect = { x: rect.x + thickness, y: rect.y, w: Math.max(.01, rect.w - thickness), h: rect.h }
+    } else {
+      let cx = rect.x
+      row.forEach(it => {
+        const itemW = it.area / thickness
+        tiles.push({ photo: it.photo, x: cx, y: rect.y, w: itemW, h: thickness })
+        cx += itemW
+      })
+      rect = { x: rect.x, y: rect.y + thickness, w: rect.w, h: Math.max(.01, rect.h - thickness) }
+    }
   }
+  let row = []
+  let remaining = queue
+  while (remaining.length) {
+    const length = Math.min(rect.w, rect.h)
+    const candidate = remaining[0]
+    const newRow = [...row, candidate]
+    if (row.length === 0 || worst(row, length) >= worst(newRow, length)) {
+      row = newRow
+      remaining = remaining.slice(1)
+    } else {
+      layoutRow(row)
+      row = []
+    }
+  }
+  if (row.length) layoutRow(row)
   return tiles
+}
+
+// A stable pseudo-random weight per photo (same photo set -> same mosaic,
+// so tweaking an unrelated setting doesn't reshuffle every tile): most
+// photos stay small, roughly a quarter get a modest bump, and about one in
+// six becomes a larger "feature" tile, scattered irregularly by the hash.
+function mosaicWeight(index) {
+  const r = Math.abs(Math.sin(index * 12.9898 + 78.233) * 43758.5453) % 1
+  return r < .16 ? 2.3 + r * 1.6 : r < .42 ? 1.5 : 1
+}
+
+function memoryWall(items, w, h) {
+  if (!items.length) return []
+  const weighted = items.map((photo, index) => ({ photo, weight: mosaicWeight(index) }))
+  return squarify(weighted, 0, 0, w, h)
 }
 
 function justified(items, w, h, vertical) {
@@ -154,7 +154,7 @@ function layout(items, w, h, mode) {
   const [photo, ...rest] = items
   const inset = Math.min(w, h) * .035
   switch (mode) {
-    case 'grid': return overlapGrid(items, w, h)
+    case 'grid': return memoryWall(items, w, h)
     case 'shape': {
       const shapeName = element('shape').value
       // Letters are masked afterwards with a destination-in composite, so they
