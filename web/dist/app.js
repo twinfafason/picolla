@@ -9,15 +9,23 @@ let exampleProject = false
 let selectedPhoto
 let lastRemoved
 let previewTiles = []
-let proofIndex = 0
 let statusTimer = 0
-const compositions = [
-  {mode: 'mosaic', name: '한 장을 크게', note: '첫 사진을 중심에 놓는 구도'},
-  {mode: 'rows', name: '나란히', note: '사진 비율을 살려 줄을 맞춘 구도'},
-  {mode: 'magazine', name: '사진과 제목', note: '가로로 펼친 사진 아래에 제목을 담는 구도'},
-  {mode: 'exhibition', name: '전시 포스터', note: '여백과 캡션을 갖춘 액자 구도'},
-  {mode: 'contactsheet', name: '35mm 필름 시트', note: '퍼포레이션과 프레임 번호가 찍히는 구도'}
-]
+const layoutNotes = {
+  grid: '원본 비율을 살려 균형 있게', rows: '가로 줄에 사진 전체 담기', columns: '세로 줄에 사진 전체 담기',
+  mosaic: '대표 사진과 나머지 사진을 함께', magazine: '대표 사진 아래에 추억 모으기',
+  exhibition: '여백과 제목이 있는 한 장', frontpage: '대표 사진과 작은 사진을 신문처럼',
+  contactsheet: '사진을 차례로 담은 필름 시트', filmstrip: '사진 수에 맞춰 이어지는 필름',
+  timeline: '날짜 순서대로 모아 보는 기록', 'frame-gallery': '작품 전체를 하나의 검은 액자로',
+  'frame-gold': '작품 전체를 하나의 금색 액자로', 'frame-walnut': '작품 전체를 하나의 나무 액자로'
+}
+const compositions = Array.from(element('layout').options, option => ({
+  mode: option.value, name: option.label,
+  group: option.parentElement.label || '구도',
+  note: layoutNotes[option.value] || '사진으로 미리 보고 선택하세요'
+}))
+let layoutFilter = '전체'
+let layoutPreviewRun = 0
+
 
 function showStatus(text) {
   const status = element('status')
@@ -28,23 +36,58 @@ function showStatus(text) {
   statusTimer = setTimeout(() => { status.textContent = ''; statusTimer = 0 }, 4000)
 }
 
-// Every cell keeps the same width (w / columns). A short last row is not
-// stretched to span the full width on its own — it keeps normal-sized cells
-// and is centered instead, so only the trailing gap looks intentional.
+// Balance row populations before sizing cells so a short trailing row never
+// leaves a handful of isolated photos beneath the main composition.
 function grid(items, x, y, w, h, columns = Math.ceil(Math.sqrt(items.length * w / h)), gap = 0) {
-  if (!items.length) return []
+  if (!items.length || w <= 0 || h <= 0) return []
   columns = Math.max(1, Math.min(columns, items.length))
   const rows = Math.ceil(items.length / columns)
-  const height = h / rows
-  const width = w / columns
-  return items.map((photo, index) => {
-    const row = Math.floor(index / columns)
-    const count = Math.min(columns, items.length - row * columns)
-    const center = (columns - count) * width / 2
-    const col = index % columns
-    return { photo, x: x + center + col * width + gap, y: y + row * height + gap,
-      w: Math.max(1, width - 2 * gap), h: Math.max(1, height - 2 * gap) }
-  })
+  const base = Math.floor(items.length / rows)
+  const extra = items.length % rows
+  const tiles = []
+  let index = 0
+  for (let row = 0; row < rows; row++) {
+    const count = base + (row < extra ? 1 : 0)
+    const width = w / count
+    const height = h / rows
+    const inset = Math.min(Math.max(0, gap), Math.min(width, height) * .10)
+    for (let col = 0; col < count; col++) {
+      tiles.push({photo: items[index++], x: x + col * width + inset, y: y + row * height + inset,
+        w: width - inset * 2, h: height - inset * 2})
+    }
+  }
+  return tiles
+}
+
+function photoRatio(photo) {
+  const ratio = Number(photo?.img?.width) / Number(photo?.img?.height)
+  return Number.isFinite(ratio) && ratio > 0 ? ratio : 1
+}
+
+function fitPhotoTile(tile) {
+  const ratio = photoRatio(tile.photo)
+  const width = Math.min(tile.w, tile.h * ratio)
+  const height = width / ratio
+  return {...tile, x: tile.x + (tile.w - width) / 2, y: tile.y + (tile.h - height) / 2,
+    w: width, h: height, preserveRatio: true}
+}
+
+function paintTiles(ctx, tiles, gap = 0) {
+  for (const tile of tiles) {
+    const inset = Math.min(Math.max(0, gap), Math.min(tile.w, tile.h) * .10)
+    const shrink = 1 - inset * 2 / Math.min(tile.w, tile.h)
+    const width = tile.w * shrink, height = tile.h * shrink
+    fillPhoto(ctx, tile.photo, tile.x + (tile.w - width) / 2, tile.y + (tile.h - height) / 2, width, height)
+  }
+  return tiles
+}
+
+function photoDateValue(photo) {
+  const exif = new Date(photo.exifDate || NaN)
+  if (Number.isFinite(exif.getTime())) return {date: exif, source: '촬영일'}
+  const modified = Number(photo.file?.lastModified)
+  const date = new Date(modified)
+  return modified > 0 && Number.isFinite(date.getTime()) ? {date, source: '파일 날짜'} : null
 }
 
 // Squarified treemap: recursively strips the remaining rectangle into rows
@@ -127,83 +170,119 @@ function mosaicWeight(index, count = 1) {
 }
 
 function memoryWall(items, w, h) {
-  if (!items.length) return []
-  const weighted = items.map((photo, index) => ({ photo, weight: mosaicWeight(index, items.length) }))
-  return squarify(weighted, 0, 0, w, h)
+  // A photo grid is an arrangement of image aspect ratios, not a treemap
+  // of arbitrary weights. Keep every image and scale the whole block uniformly.
+  return justified(items, w, h, false)
 }
 
-// Justified rows/columns: every photo keeps its own frame, each row is sized
-// so it fills the full width, and the rows are then stretched together to
-// fill the height. The photos are spread over the rows as evenly as the
-// count allows, so the last row is never left with a handful of photos that
-// would blow up wider (or taller) than every row above it.
-function justified(items, w, h, vertical) {
+// Partition photos by their original aspect ratios, then scale the complete
+// set of justified rows uniformly to fit the canvas. Balanced row counts
+// avoid a tiny or oversized final row without stretching individual photos.
+function justified(items, w, h, vertical = false) {
+  if (!items.length || w <= 0 || h <= 0) return []
+  const along = vertical ? h : w
+  const side = vertical ? w : h
+  const ratios = items.map(photo => vertical ? 1 / photoRatio(photo) : photoRatio(photo))
   const count = items.length
-  if (!count) return []
-  const along = vertical ? h : w          // length each row fills
-  const side = vertical ? w : h           // length the rows stack over
-  const ratios = items.map(({ img }) => vertical ? img.height / img.width : img.width / img.height)
-  const span = ratios.reduce((sum, ratio) => sum + ratio, 0) || count
-  // Rows the set needs: at the height where every row fills the width, this
-  // many rows add up to the frame height (a count of photos alone would put
-  // the rows too tall and squash them).
-  const rows = Math.max(1, Math.min(count, Math.round(Math.sqrt(span * side / along))))
-  const base = Math.floor(count / rows)
-  const extra = count - base * rows
-  const bands = []
-  let index = 0
-  for (let row = 0; row < rows; row++) {
-    const size = base + (row < extra ? 1 : 0)
-    const group = items.slice(index, index + size)
-    const groupRatios = ratios.slice(index, index + size)
-    index += size
-    const total = groupRatios.reduce((sum, ratio) => sum + ratio, 0) || 1
-    bands.push({ group, ratios: groupRatios, cross: along / total })
+  const sum = ratios.reduce((a, b) => a + b, 0)
+  const ideal = Math.sqrt(sum * side / along)
+  let best = null
+  // Pick balanced rows by ratio sums, including the final row. Unlike the old
+  // implementation, never stretch only one axis to force a fixed-height fill.
+  const candidates = new Set([1, Math.min(count, Math.max(1, Math.round(ideal)))])
+  for (let rows = Math.max(1, Math.floor(ideal) - 4); rows <= Math.min(count, Math.ceil(ideal) + 4); rows++) candidates.add(rows)
+  for (const rows of candidates) {
+    const bands = []
+    let start = 0, remaining = sum
+    for (let row = 0; row < rows; row++) {
+      const left = rows - row
+      const available = count - start
+      let take = available, ratioSum = remaining
+      if (left > 1) {
+        const target = remaining / left
+        const meanCount = available / left
+        const minCount = Math.max(1, Math.floor(meanCount * .65))
+        const maxCount = Math.min(available - left + 1, Math.ceil(meanCount * 1.5))
+        let total = 0, score = Infinity
+        for (let n = 1; n <= maxCount; n++) {
+          total += ratios[start + n - 1]
+          if (n < minCount) continue
+          const candidate = Math.abs(Math.log(total / target)) + Math.abs(n - meanCount) / meanCount * .04
+          if (candidate < score) { score = candidate; take = n; ratioSum = total }
+        }
+      }
+      bands.push({start, count: take, height: along / ratioSum})
+      start += take
+      remaining -= ratioSum
+    }
+    const totalHeight = bands.reduce((v, b) => v + b.height, 0)
+    const scale = Math.min(1, side / totalHeight)
+    const fill = scale * scale * totalHeight / side
+    const mean = totalHeight / rows
+    const variation = bands.reduce((v, b) => v + Math.abs(Math.log(b.height / mean)), 0) / rows
+    const score = fill - variation * .035
+    if (!best || score > best.score) best = {bands, totalHeight, scale, score}
   }
-  const stack = bands.reduce((sum, band) => sum + band.cross, 0) || 1
-  const scale = side / stack
   const result = []
-  let offset = 0
-  for (const { group, ratios: bandRatios, cross } of bands) {
-    const size = cross * scale
-    let position = 0
-    group.forEach((photo, i) => {
-      const length = bandRatios[i] * cross
-      result.push(vertical ? { photo, x: offset, y: position, w: size, h: length }
-        : { photo, x: position, y: offset, w: length, h: size })
+  let offset = (side - best.totalHeight * best.scale) / 2
+  for (const band of best.bands) {
+    const height = band.height * best.scale
+    let position = (along - along * best.scale) / 2
+    for (let i = band.start; i < band.start + band.count; i++) {
+      const length = ratios[i] * height
+      result.push(vertical ? {photo: items[i], x: offset, y: position, w: height, h: length, preserveRatio: true}
+        : {photo: items[i], x: position, y: offset, w: length, h: height, preserveRatio: true})
       position += length
-    })
-    offset += size
+    }
+    offset += height
   }
   return result
 }
 
 function layout(items, w, h, mode) {
-  if (items.length === 1 && mode !== 'shape' && mode !== 'wall') return grid(items, 0, 0, w, h)
+  if (!items.length) return []
   const [photo, ...rest] = items
-  const inset = Math.min(w, h) * .035
+  const inset = Math.min(w, h) * .025
+  const inRect = (group, rect, vertical = false) => justified(group, rect.w, rect.h, vertical)
+    .map(tile => ({...tile, x: tile.x + rect.x, y: tile.y + rect.y}))
   switch (mode) {
     case 'grid': return memoryWall(items, w, h)
     case 'shape': {
       const shapeName = element('shape').value
-      // Letters are masked afterwards with a destination-in composite, so they
-      // keep the plain full-area grid. The cross is filled block by block so
-      // every cell sits entirely inside the outline; heart/circle are tiled to
-      // their own outline so no cell straddles the clip edge by more than a sliver.
-      if (shapeName === 'letter') return grid(items, 0, 0, w, h)
       return shapeName === 'cross' ? crossGrid(items, w, h) : shapeGrid(items, w, h, shapeName)
     }
     case 'rows': return justified(items, w, h, false)
     case 'columns': return justified(items, w, h, true)
-    case 'wall': return grid(items, inset, inset, w - 2 * inset, h - 2 * inset, undefined, inset / 2)
-    case 'stack': return grid(items, inset * 2, inset * 2, w - 4 * inset, h - 4 * inset)
-      .map((tile, index) => ({ ...tile, angle: index % 2 ? .09 : -.09 }))
-    case 'magazine': return [{ photo, x: 0, y: 0, w, h: h * .62 }, ...grid(rest, 0, h * .62, w, h * .38)]
-    case 'focus': return [...grid(rest, 0, 0, w, h),
-      { photo, x: w * .2, y: h * .2, w: w * .6, h: h * .6, frame: true }]
-    case 'mosaic': return [{ photo, x: 0, y: 0, w: w * .57, h },
-      ...grid(rest, w * .57, 0, w * .43, h)]
-    default: return grid(items, 0, 0, w, h)
+    case 'wall': return inRect(items, {x: inset, y: inset, w: w - inset * 2, h: h - inset * 2})
+    case 'stack': return grid(items, inset, inset, w - inset * 2, h - inset * 2)
+      .map((tile, index) => ({...fitPhotoTile({...tile, x:tile.x+tile.w*.08, y:tile.y+tile.h*.08, w:tile.w*.84, h:tile.h*.84}), angle: index % 2 ? .035 : -.035}))
+    case 'magazine': {
+      if (!rest.length) return [fitPhotoTile({photo,x:0,y:0,w,h})]
+      const heroH = h * (items.length > 30 ? .32 : .54)
+      return [fitPhotoTile({photo, x:0,y:0,w,h:heroH}),
+        ...inRect(rest,{x:0,y:heroH+inset,w,h:h-heroH-inset})]
+    }
+    case 'focus': {
+      if (!rest.length) return [fitPhotoTile({photo,x:0,y:0,w,h})]
+      const heroW = w * .43, heroH = h * .43
+      const hero = fitPhotoTile({photo,x:(w-heroW)/2,y:(h-heroH)/2,w:heroW,h:heroH})
+      const topH = (h - heroH) / 2 - inset
+      const sideW = (w - heroW) / 2 - inset
+      const regions = [{x:0,y:0,w,h:topH}, {x:0,y:h-topH,w,h:topH},
+        {x:0,y:topH+inset,w:sideW,h:heroH}, {x:w-sideW,y:topH+inset,w:sideW,h:heroH}]
+      const area = regions.reduce((total,r)=>total+r.w*r.h,0)
+      const sizes = regions.map(r=>Math.floor(rest.length*r.w*r.h/area))
+      for(let i=0, left=rest.length-sizes.reduce((a,b)=>a+b,0);left>0;left--,i++)sizes[i%4]++
+      let cursor=0
+      const surrounding=regions.flatMap((r,i)=>{const group=rest.slice(cursor,cursor+sizes[i]);cursor+=sizes[i];return inRect(group,r)})
+      return [...surrounding,hero]
+    }
+    case 'mosaic': {
+      if (!rest.length) return [fitPhotoTile({photo,x:0,y:0,w,h})]
+      const heroW = w * (items.length > 30 ? .38 : .55)
+      return [fitPhotoTile({photo,x:0,y:0,w:heroW,h}), ...inRect(rest,{x:heroW+inset,y:0,w:w-heroW-inset,h})]
+    }
+    default: return justified(items,w,h,false)
   }
 }
 
@@ -334,24 +413,23 @@ function leatherPattern(ctx) {
   return ctx.createPattern(leatherTile, 'repeat')
 }
 
-function paintStudioBackdrop(ctx, w, h, baseColor) {
+function paintStudioBackdrop(ctx,w,h,baseColor) {
   ctx.save()
-  const cx = w * .5
-  const cy = h * .38
-  const r = Math.max(w, h) * .85
-  const base = ctx.createRadialGradient(cx, cy, 0, cx, cy, r)
-  base.addColorStop(0, shadeHex(baseColor, 22))
-  base.addColorStop(.55, baseColor)
-  base.addColorStop(1, shadeHex(baseColor, -26))
-  ctx.fillStyle = base
-  ctx.fillRect(0, 0, w, h)
-  ctx.globalCompositeOperation = 'overlay'
-  ctx.globalAlpha = .5
-  ctx.fillStyle = leatherPattern(ctx)
-  ctx.fillRect(0, 0, w, h)
-  ctx.globalAlpha = 1
-  ctx.globalCompositeOperation = 'source-over'
-  paintVignette(ctx, w, h, .3)
+  const cool=baseColor==='#102D3D'
+  const base=ctx.createLinearGradient(0,0,w,h)
+  base.addColorStop(0,cool?'#153B4A':shadeHex(baseColor,18))
+  base.addColorStop(.48,cool?'#10232F':baseColor)
+  base.addColorStop(1,cool?'#060B15':'#090909')
+  ctx.fillStyle=base;ctx.fillRect(0,0,w,h)
+  // Texture is subdued; the light falls across the surface rather than creating
+  // a bright ring that competes with the photos.
+  ctx.globalCompositeOperation='soft-light';ctx.globalAlpha=.14
+  ctx.fillStyle=leatherPattern(ctx);ctx.fillRect(0,0,w,h)
+  ctx.globalCompositeOperation='source-over';ctx.globalAlpha=1
+  const glow=ctx.createRadialGradient(w*.18,h*.12,0,w*.18,h*.12,Math.max(w,h)*.82)
+  glow.addColorStop(0,cool?'rgba(30,125,146,.12)':'rgba(217,152,85,.12)')
+  glow.addColorStop(1,'rgba(0,0,0,0)')
+  ctx.fillStyle=glow;ctx.fillRect(0,0,w,h)
   ctx.restore()
 }
 
@@ -434,134 +512,20 @@ function drawExhibition(ctx, w, h, ordered, source) {
 }
 
 /* ── 35mm 암실 밀착 인화지 ── */
-function drawContactSheet(ctx, w, h, ordered, source) {
-  const unit = Math.min(w, h)
-  const count = ordered.length
-  ctx.save()
-  const base = ctx.createLinearGradient(0, 0, 0, h)
-  base.addColorStop(0, '#151412')
-  base.addColorStop(.55, '#11100F')
-  base.addColorStop(1, '#0C0B0A')
-  ctx.fillStyle = base
-  ctx.fillRect(0, 0, w, h)
-  if (!count) { ctx.restore(); return [] }
-  const captionBand = (source.title.trim() || source.subtitle.trim()) ? unit * .085 : 0
-  const top = unit * .028
-  const bottom = h - unit * .03 - captionBand
-  const side = unit * .038
-  const stripGap = unit * .016
-  const frameGap = Math.max(1, unit * .004)
-  const bands = 1 - .115 * 2 - .10
-  const maxStrip = w * .44
-  let plan = null
-  for (let strips = 1; strips <= Math.min(6, count); strips++) {
-    const perStrip = Math.ceil(count / strips)
-    const stripH = Math.min((bottom - top - stripGap * (strips - 1)) / strips, maxStrip)
-    if (stripH <= 0) continue
-    const imageH = stripH * bands
-    const frameW = imageH * 1.5
-    if (frameW * perStrip + frameGap * (perStrip - 1) <= w - side * 2) {
-      plan = { strips, perStrip, stripH, imageH, frameW }
-      break
-    }
-  }
-  if (!plan) {
-    const strips = Math.min(6, count)
-    const perStrip = Math.ceil(count / strips)
-    const stripH = Math.min((bottom - top - stripGap * (strips - 1)) / strips, maxStrip)
-    const imageH = stripH * bands
-    plan = { strips, perStrip, stripH, imageH, frameW: (w - side * 2 - frameGap * (perStrip - 1)) / perStrip }
-  }
-  const strips = plan.strips
-  const perStrip = plan.perStrip
-  const stripH = plan.stripH
-  const perf = stripH * .115
-  const numberBand = stripH * .10
-  const imageH = plan.imageH
-  const frameW = plan.frameW
-  const blockH = stripH * strips + stripGap * (strips - 1)
-  const blockTop = top + Math.max(0, (bottom - top - blockH) / 2)
-  const filter = element('filter').value === 'none' ? '' : element('filter').value
-  const marking = 'PICOLLA 400 · 35MM'
-  const markSize = Math.round(perf * .52)
-  const tiles = []
-  for (let strip = 0; strip < strips; strip++) {
-    const items = ordered.slice(strip * perStrip, strip * perStrip + perStrip)
-    const y = blockTop + strip * (stripH + stripGap)
-    ctx.fillStyle = 'rgba(255,252,246,.030)'
-    ctx.fillRect(0, y, w, stripH)
-    ctx.strokeStyle = 'rgba(255,252,246,.06)'
-    ctx.lineWidth = Math.max(1, unit * .0007)
-    ctx.beginPath()
-    ctx.moveTo(0, y + .5)
-    ctx.lineTo(w, y + .5)
-    ctx.moveTo(0, y + stripH - .5)
-    ctx.lineTo(w, y + stripH - .5)
-    ctx.stroke()
-    ctx.textAlign = 'left'
-    ctx.textBaseline = 'middle'
-    ctx.font = `600 ${markSize}px ${monoStack}`
-    if ('letterSpacing' in ctx) ctx.letterSpacing = (perf * .07).toFixed(2) + 'px'
-    const markWidth = ctx.measureText(marking).width
-    const holeW = perf * .82
-    const holeH = perf * .5
-    const pitch = holeW * 1.85
-    const holeEnd = w - side - markWidth - unit * .016
-    const holeCount = Math.max(2, Math.floor((holeEnd - side) / pitch))
-    ctx.fillStyle = 'rgba(236,228,214,.60)'
-    for (let hole = 0; hole < holeCount; hole++) {
-      const hx = side + hole * pitch
-      roundRect(ctx, hx, y + perf * .24, holeW, holeH, holeH * .3)
-      ctx.fill()
-      roundRect(ctx, hx, y + stripH - perf * .74, holeW, holeH, holeH * .3)
-      ctx.fill()
-    }
-    ctx.fillStyle = 'rgba(196,146,88,.86)'
-    ctx.fillText(marking, holeEnd + unit * .006, y + perf * .5)
-    if ('letterSpacing' in ctx) ctx.letterSpacing = '0px'
-    const startX = (w - (frameW * perStrip + frameGap * (perStrip - 1))) / 2 + (perStrip - items.length) * (frameW + frameGap) / 2
-    items.forEach((photo, index) => {
-      const x = startX + index * (frameW + frameGap)
-      const imageY = y + perf
-      paintCover(ctx, photo, x, imageY, frameW, imageH, filter)
-      ctx.strokeStyle = 'rgba(255,255,255,.05)'
-      ctx.lineWidth = Math.max(1, unit * .0007)
-      ctx.strokeRect(x + .5, imageY + .5, frameW - 1, imageH - 1)
-      const number = String(strip * perStrip + index + 1).padStart(2, '0') + 'A'
-      ctx.fillStyle = 'rgba(226,166,96,.92)'
-      ctx.font = `600 ${Math.round(perf * .62)}px ${monoStack}`
-      ctx.textAlign = 'right'
-      ctx.textBaseline = 'middle'
-      ctx.fillText(number, x + frameW - unit * .004, imageY + imageH + numberBand * .55)
-      tiles.push({ photo, x, y: imageY, w: frameW, h: imageH })
-    })
-  }
-  if (captionBand) {
-    const caption = (source.title.trim() || projectName || '').trim()
-    const meta = `${count} ${count === 1 ? 'FRAME' : 'FRAMES'}`
-    ctx.textAlign = 'center'
-    ctx.textBaseline = 'alphabetic'
-    ctx.fillStyle = 'rgba(233,214,180,.96)'
-    ctx.font = `500 ${Math.round(unit * .021)}px ${serifStack}`
-    if ('letterSpacing' in ctx) ctx.letterSpacing = (unit * .0065).toFixed(2) + 'px'
-    ctx.fillText(caption ? `${caption} · ${meta}` : meta, w / 2, h - unit * .033, w * .85)
-    if ('letterSpacing' in ctx) ctx.letterSpacing = '0px'
-  }
-  ctx.restore()
-  return tiles
+function drawContactSheet(ctx,w,h,ordered,source) {
+  return drawAdaptiveFilm(ctx,w,h,ordered,source,true)
 }
 
 /* ── 새 구도를 위한 공통 도구 ── */
 const activeFilter = () => (element('filter').value === 'none' ? '' : element('filter').value)
 
-function fitGrid(count, w, h) {
-  let best = {cols: Math.max(1, count), rows: 1, score: Infinity}
-  for (let cols = 1; cols <= Math.max(1, count); cols++) {
-    const rows = Math.ceil(count / cols)
-    const waste = rows * cols - count
-    const aspect = (cols / rows) / Math.max(.0001, w / h)
-    const score = waste * 0.9 + Math.abs(Math.log(aspect)) * 2
-    if (score < best.score) best = {cols, rows, score}
+function fitGrid(count,w,h) {
+  let best={cols:1,rows:Math.max(1,count),score:Infinity}
+  for(let cols=1;cols<=Math.max(1,count);cols++){
+    const rows=Math.ceil(Math.max(1,count)/cols)
+    const waste=(rows*cols-count)/Math.max(1,count)
+    const score=Math.abs(Math.log((w/cols)/(h/rows)))+waste*.6
+    if(score<best.score)best={cols,rows,score}
   }
   return best
 }
@@ -698,93 +662,32 @@ function paintSlip(ctx, w, h, title, subtitle, placement, color) {
 }
 
 /* ── 신문 1면 ── */
-function drawFrontpage(ctx, w, h, ordered, source) {
-  const unit = Math.min(w, h)
-  const m = unit * .045
-  const line = Math.max(1, unit * .0018)
-  const ink = '#241F18'
-  ctx.save()
-  const paper = ctx.createLinearGradient(0, 0, 0, h)
-  paper.addColorStop(0, '#FBF7EE')
-  paper.addColorStop(1, '#ECE4D3')
-  ctx.fillStyle = paper
-  ctx.fillRect(0, 0, w, h)
-  const mastSize = Math.round(unit * .082)
-  const masthead = (source.title.trim() || 'PICOLLA').toUpperCase()
-  ctx.textAlign = 'center'
-  ctx.textBaseline = 'alphabetic'
-  ctx.fillStyle = ink
-  ctx.font = `500 ${mastSize}px ${serifStack}`
-  if ('letterSpacing' in ctx) ctx.letterSpacing = (unit * .009).toFixed(2) + 'px'
-  ctx.fillText(masthead, w / 2, m + mastSize * .84, w - m * 2)
-  if ('letterSpacing' in ctx) ctx.letterSpacing = '0px'
-  let y = m + mastSize * 1.02
-  ctx.fillStyle = ink
-  ctx.fillRect(m, y, w - m * 2, line * 1.6)
-  ctx.fillRect(m, y + line * 3.4, w - m * 2, line * .7)
-  y += line * 3.4 + unit * .034
-  const today = new Date()
-  const stamp = `${today.getFullYear()}.${String(today.getMonth() + 1).padStart(2, '0')}.${String(today.getDate()).padStart(2, '0')}`
-  ctx.font = `600 ${Math.round(unit * .0155)}px ${monoStack}`
-  if ('letterSpacing' in ctx) ctx.letterSpacing = (unit * .0022).toFixed(2) + 'px'
-  ctx.fillStyle = 'rgba(36,31,24,.62)'
-  ctx.textAlign = 'left'
-  ctx.fillText(stamp, m, y)
-  ctx.textAlign = 'right'
-  ctx.fillText(`${ordered.length} ${ordered.length === 1 ? 'MOMENT' : 'MOMENTS'}`, w - m, y)
-  if ('letterSpacing' in ctx) ctx.letterSpacing = '0px'
-  const tiles = []
-  if (!ordered.length) { ctx.restore(); return tiles }
-  const top = y + unit * .022
-  const bottom = h - m
-  const gap = unit * .014
-  const heroH = (bottom - top) * .46
-  const leadW = (w - m * 2) * .62
-  const lead = ordered[0]
-  fillPhoto(ctx, lead, m, top, leadW, heroH)
-  ctx.strokeStyle = 'rgba(36,31,24,.30)'
-  ctx.lineWidth = line
-  ctx.strokeRect(m + line / 2, top + line / 2, Math.max(1, leadW - line), Math.max(1, heroH - line))
-  tiles.push({photo: lead, x: m, y: top, w: leadW, h: heroH})
-  let rest = ordered.slice(1)
-  const rightX = m + leadW + gap
-  const rightW = w - m - rightX
-  let contentTop = top
-  if (source.subtitle.trim()) {
-    ctx.textAlign = 'left'
-    ctx.textBaseline = 'top'
-    ctx.fillStyle = ink
-    ctx.font = `500 ${Math.round(unit * .029)}px ${serifStack}`
-    const lines = wrapLines(ctx, source.subtitle.trim(), rightW, 3)
-    for (const text of lines) {
-      ctx.fillText(text, rightX, contentTop, rightW)
-      contentTop += unit * .037
-    }
-    ctx.fillRect(rightX, contentTop + unit * .006, rightW, line * 1.4)
-    contentTop += unit * .028
+function drawFrontpage(ctx,w,h,ordered,source) {
+  const unit=Math.min(w,h), m=unit*.04
+  ctx.save();ctx.fillStyle='#F5F0E5';ctx.fillRect(0,0,w,h)
+  ctx.fillStyle='#29251F';ctx.textAlign='center';ctx.textBaseline='middle'
+  ctx.font=`500 ${unit*.056}px ${serifStack}`
+  ctx.fillText(source.title.trim() || 'PICOLLA',w/2,m+unit*.03,w-m*2)
+  ctx.fillRect(m,m+unit*.075,w-m*2,Math.max(1,unit*.0018))
+  ctx.font=`500 ${unit*.014}px ${monoStack}`;ctx.textAlign='left'
+  ctx.fillText(source.subtitle.trim() || '우리의 순간을 기록하다',m,m+unit*.10,w*.7)
+  ctx.textAlign='right';ctx.fillText(`${ordered.length}장`,w-m,m+unit*.10)
+  const top=m+unit*.13,bottom=h-m,tiles=[]
+  if(!ordered.length){ctx.restore();return tiles}
+  if(ordered.length<=3){
+    const t=justified(ordered,w-m*2,bottom-top,false).map(t=>({...t,x:t.x+m,y:t.y+top}))
+    paintTiles(ctx,t,Math.min(source.gap/2,unit*.004));tiles.push(...t)
+  }else{
+    const heroCount=ordered.length>30?1:3
+    const heroH=(bottom-top)*(ordered.length>30?.27:.49)
+    const lead=justified(ordered.slice(0,heroCount),w-m*2,heroH,false).map(t=>({...t,x:t.x+m,y:t.y+top}))
+    paintTiles(ctx,lead,unit*.003);tiles.push(...lead)
+    const bandY=top+heroH+unit*.025
+    ctx.fillStyle='#86775F';ctx.fillRect(m,bandY-unit*.013,w-m*2,Math.max(.5,unit*.001))
+    const rest=justified(ordered.slice(heroCount),w-m*2,bottom-bandY,false).map(t=>({...t,x:t.x+m,y:t.y+bandY}))
+    paintTiles(ctx,rest,Math.min(source.gap/2,unit*.004));tiles.push(...rest)
   }
-  const columnArea = top + heroH - contentTop
-  if (rest.length && columnArea > unit * .06 && rightW > unit * .06) {
-    const take = Math.min(rest.length, columnArea > heroH * .5 ? 2 : 1)
-    const group = rest.slice(0, take)
-    rest = rest.slice(take)
-    for (const tile of grid(group, rightX, contentTop, rightW, columnArea, 1, gap * .5)) {
-      fillPhoto(ctx, tile.photo, tile.x, tile.y, tile.w, tile.h)
-      tiles.push(tile)
-    }
-  }
-  const bandTop = top + heroH + unit * .028
-  if (rest.length && bottom - bandTop > unit * .05) {
-    ctx.fillStyle = ink
-    ctx.fillRect(m, bandTop - unit * .015, w - m * 2, line * .7)
-    const columns = rest.length <= 2 ? rest.length : rest.length <= 6 ? 3 : rest.length <= 12 ? 4 : 5
-    for (const tile of grid(rest, m, bandTop, w - m * 2, bottom - bandTop, columns, gap * .45)) {
-      fillPhoto(ctx, tile.photo, tile.x, tile.y, tile.w, tile.h)
-      tiles.push(tile)
-    }
-  }
-  ctx.restore()
-  return tiles
+  ctx.restore();return tiles
 }
 
 /* ── 3폭 트립틱 ── */
@@ -909,124 +812,105 @@ function drawSpread(ctx, w, h, ordered, source) {
 }
 
 /* ── 폴라로이드 산개 ── */
-function drawPolaroid(ctx, w, h, ordered, source) {
-  const unit = Math.min(w, h)
-  ctx.save()
-  const surface = ctx.createRadialGradient(w * .44, h * .32, unit * .08, w * .5, h * .52, Math.max(w, h) * .8)
-  surface.addColorStop(0, '#2A231B')
-  surface.addColorStop(.6, '#191410')
-  surface.addColorStop(1, '#0C0A08')
-  ctx.fillStyle = surface
-  ctx.fillRect(0, 0, w, h)
-  const tiles = []
-  const count = ordered.length
-  if (count) {
-    const rand = seeded(7919 + count * 13)
-    const cols = Math.max(1, Math.round(Math.sqrt(count * (w / h) * 1.05)))
-    const rows = Math.ceil(count / cols)
-    const cellW = w / cols
-    const cellH = h / rows
-    const cardW = Math.min(cellW * 1.04, cellH * 1.04 * .84)
-    const cardH = cardW * 1.2
-    const edge = Math.max(2, cardW * .045)
-    const bottomEdge = Math.max(4, cardW * .155)
-    const photoW = Math.max(1, cardW - edge * 2)
-    const photoH = Math.max(1, cardH - edge - bottomEdge)
-    for (let row = 0; row < rows; row++) {
-      const items = ordered.slice(row * cols, row * cols + cols)
-      if (!items.length) break
-      const slot = w / cols
-      const offset = (w - items.length * slot) / 2
-      items.forEach((photo, index) => {
-        const cx = offset + (index + .5) * slot + (rand() - .5) * slot * .10
-        const cy = (row + .5) * cellH + (rand() - .5) * cellH * .09
-        const angle = (rand() - .5) * (count > 24 ? .16 : .26)
-        ctx.save()
-        ctx.translate(cx, cy)
-        ctx.rotate(angle)
-        ctx.shadowColor = 'rgba(0,0,0,.58)'
-        ctx.shadowBlur = cardW * .12
-        ctx.shadowOffsetY = cardW * .05
-        ctx.fillStyle = '#FCF9F1'
-        roundRect(ctx, -cardW / 2, -cardH / 2, cardW, cardH, cardW * .012)
-        ctx.fill()
-        ctx.shadowColor = 'transparent'
-        ctx.shadowBlur = 0
-        ctx.shadowOffsetY = 0
-        ctx.save()
-        roundRect(ctx, -cardW / 2 + edge, -cardH / 2 + edge, photoW, photoH, cardW * .004)
-        ctx.clip()
-        fillPhoto(ctx, photo, -photoW / 2, -cardH / 2 + edge, photoW, photoH)
-        ctx.restore()
-        ctx.strokeStyle = 'rgba(0,0,0,.14)'
-        ctx.lineWidth = Math.max(1, cardW * .006)
-        ctx.strokeRect(-photoW / 2, -cardH / 2 + edge, photoW, photoH)
-        ctx.restore()
-        tiles.push({photo, x: cx - cardW / 2, y: cy - cardH / 2, w: cardW, h: cardH, angle})
-      })
-    }
-  }
-  ctx.restore()
-  paintSlip(ctx, w, h, source.title.trim(), source.subtitle.trim(), source.titlePlacement)
-  return tiles
+function drawPolaroid(ctx,w,h,ordered,source) {
+  return drawPhotoCards(ctx,w,h,ordered,source,'polaroid')
+}
+
+function drawPhotoCards(ctx,w,h,ordered,source,style) {
+  const unit=Math.min(w,h), margin=unit*.035
+  ctx.save();paintStudioBackdrop(ctx,w,h,'#221B16')
+  const caption=source.title.trim()||source.subtitle.trim()
+  const foot=caption?unit*.075:0
+  const cells=grid(ordered,margin,margin,w-margin*2,h-margin*2-foot)
+  const tiles=[]
+  cells.forEach((cell,index)=>{
+    const angle=style==='diagonal'?-.075:style==='fan'?((index%5)-2)*.035:(index%2?.045:-.045)
+    // Card and rotated bounding box stay within their own cell.
+    const radius=Math.min(cell.w,cell.h)*.075
+    const cw=cell.w*.83,ch=cell.h*.83
+    const cx=cell.x+cell.w/2,cy=cell.y+cell.h/2
+    const pad=Math.min(cw,ch)*.045, footPad=style==='polaroid'?ch*.13:pad
+    ctx.save();ctx.translate(cx,cy);ctx.rotate(angle)
+    ctx.shadowColor='rgba(0,0,0,.35)';ctx.shadowBlur=radius;ctx.shadowOffsetY=radius*.2
+    ctx.fillStyle='#F6F0E4';ctx.fillRect(-cw/2,-ch/2,cw,ch)
+    ctx.shadowColor='transparent';ctx.shadowBlur=0;ctx.shadowOffsetY=0
+    const box=fitPhotoTile({photo:cell.photo,x:-cw/2+pad,y:-ch/2+pad,w:cw-pad*2,h:ch-pad-footPad})
+    fillPhoto(ctx,cell.photo,box.x,box.y,box.w,box.h)
+    ctx.restore()
+    const bx=box.x+box.w/2,by=box.y+box.h/2
+    tiles.push({photo:cell.photo,x:cx+bx*Math.cos(angle)-by*Math.sin(angle)-box.w/2,y:cy+bx*Math.sin(angle)+by*Math.cos(angle)-box.h/2,w:box.w,h:box.h,angle,preserveRatio:true})
+  })
+  if(caption){ctx.font=`500 ${unit*.02}px ${serifStack}`;ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillStyle='#E5D3B3';ctx.fillText(caption,w/2,h-margin-foot*.38,w*.9)}
+  ctx.restore();return tiles
 }
 
 /* ── 영화 필름 띠 ── */
 function drawFilmstrip(ctx, w, h, ordered, source) {
-  const unit = Math.min(w, h)
+  return drawAdaptiveFilm(ctx,w,h,ordered,source,false)
+}
+
+function drawAdaptiveFilm(ctx,w,h,ordered,source,contact) {
+  const unit=Math.min(w,h), count=ordered.length
   ctx.save()
-  ctx.fillStyle = '#0A0908'
-  ctx.fillRect(0, 0, w, h)
-  const tiles = []
-  const count = ordered.length
-  if (count) {
-    const stripCount = count <= 4 ? 1 : count <= 10 ? 2 : count <= 24 ? 3 : 4
-    const per = Math.ceil(count / stripCount)
-    const bandGap = unit * .024
-    const stripH = (h - bandGap * (stripCount - 1)) / stripCount
-    const perf = stripH * .135
-    const side = unit * .024
-    const frameGap = Math.max(1, unit * .004)
-    const avail = w - side * 2
-    let frameW = (stripH - perf * 2 - stripH * .05) * 1.5
-    if (frameW * per + frameGap * (per - 1) > avail) frameW = (avail - frameGap * (per - 1)) / per
-    const frameH = frameW / 1.5
-    const holeW = perf * .78
-    const holeH = perf * .46
-    const pitch = holeW * 1.85
-    for (let strip = 0; strip < stripCount; strip++) {
-      const items = ordered.slice(strip * per, strip * per + per)
-      if (!items.length) continue
-      const y = strip * (stripH + bandGap)
-      ctx.fillStyle = '#141210'
-      ctx.fillRect(0, y, w, stripH)
-      ctx.fillStyle = 'rgba(238,231,216,.70)'
-      for (let hx = unit * .008; hx < w - holeW; hx += pitch) {
-        roundRect(ctx, hx, y + perf * .22, holeW, holeH, holeH * .28)
-        ctx.fill()
-        roundRect(ctx, hx, y + stripH - perf * .68, holeW, holeH, holeH * .28)
-        ctx.fill()
-      }
-      const totalW = frameW * items.length + frameGap * (items.length - 1)
-      let x = (w - totalW) / 2
-      const imageY = y + (stripH - frameH) / 2
-      const filmFilter = [activeFilter(), 'contrast(1.16)', 'saturate(.84)', 'brightness(.96)', 'sepia(.1)'].filter(Boolean).join(' ')
-      items.forEach(photo => {
-        paintCover(ctx, photo, x, imageY, frameW, frameH, filmFilter)
-        ctx.strokeStyle = 'rgba(255,255,255,.06)'
-        ctx.lineWidth = Math.max(1, unit * .0008)
-        ctx.strokeRect(x + .5, imageY + .5, Math.max(1, frameW - 1), Math.max(1, frameH - 1))
-        tiles.push({photo, x, y: imageY, w: frameW, h: frameH})
-        x += frameW + frameGap
-      })
+  ctx.fillStyle=contact ? '#131313' : '#18120E'
+  ctx.fillRect(0,0,w,h)
+  if(!count){ctx.restore();return []}
+  const caption=source.title.trim() || source.subtitle.trim()
+  const margin=unit*.025, foot=caption ? unit*.065 : 0
+  const innerW=w-margin*2, innerH=h-margin*2-foot
+  const gap=unit*.009
+  let best=null
+  for(let rows=1;rows<=count;rows++){
+    const columns=Math.ceil(count/rows)
+    const availableH=(innerH-gap*(rows-1))/rows
+    if(availableH<=0)break
+    const fw=Math.min(innerW/(columns+(columns-1)*.045),availableH*.72*1.5)
+    const fh=fw/1.5, stripH=fh/.72
+    const score=fw*fh
+    if(!best||score>best.score)best={rows,fw,fh,stripH,score}
+  }
+  const {rows,fw,fh,stripH}=best
+  const base=Math.floor(count/rows), extra=count%rows
+  const blockH=rows*stripH+(rows-1)*gap
+  const top=margin+(innerH-blockH)/2
+  const tiles=[]
+  let index=0
+  for(let row=0;row<rows;row++){
+    const used=base+(row<extra?1:0)
+    const frameGap=fw*.045
+    const width=used*fw+(used-1)*frameGap
+    const x0=(w-width)/2
+    const y=top+row*(stripH+gap), perf=(stripH-fh)/2
+    ctx.fillStyle=contact?'#232322':'#282019'
+    ctx.fillRect(margin,y,innerW,stripH)
+    const holeW=perf*.70,holeH=perf*.40,pitch=Math.max(holeW*1.8,1)
+    ctx.fillStyle=contact?'#9B978E':'#BBAA8A'
+    for(let hx=margin+holeW;hx+holeW<w-margin;hx+=pitch){
+      roundRect(ctx,hx,y+perf*.30,holeW,holeH,holeH*.2);ctx.fill()
+      roundRect(ctx,hx,y+stripH-perf*.70,holeW,holeH,holeH*.2);ctx.fill()
     }
-    paintLightLeak(ctx, 0, 0, w, h, -1, .95)
-    paintLightLeak(ctx, 0, 0, w, h, 1, .5)
-    paintVignette(ctx, w, h, .32)
-    paintFilmGrain(ctx, 0, 0, w, h, .12)
+    for(let col=0;col<used;col++){
+      const photo=ordered[index++]
+      const x=x0+col*(fw+frameGap), py=y+perf
+      const tile={photo,x,y:py,w:fw,h:fh}
+      // The image region, perforations and strip height all scale together.
+      paintCover(ctx,photo,x,py,fw,fh,activeFilter())
+      ctx.strokeStyle='rgba(255,255,255,.13)';ctx.lineWidth=Math.max(.35,fw*.006)
+      ctx.strokeRect(x,py,fw,fh)
+      if(contact && fw>=22){
+        ctx.font=`500 ${Math.min(perf*.55,fw*.12)}px ${monoStack}`
+        ctx.fillStyle='#BE9B65';ctx.textAlign='right';ctx.textBaseline='middle'
+        ctx.fillText(String(index).padStart(2,'0')+'A',x+fw,y+stripH-perf*.45,fw*.5)
+      }
+      tiles.push(tile)
+    }
+  }
+  if(!contact){paintLightLeak(ctx,0,0,w,h,-1,.14);paintVignette(ctx,w,h,.12)}
+  if(caption){
+    ctx.font=`500 ${unit*.019}px ${serifStack}`;ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillStyle='#E5D3B3'
+    ctx.fillText(caption,w/2,h-margin-foot*.35,w*.9)
   }
   ctx.restore()
-  paintSlip(ctx, w, h, source.title.trim(), source.subtitle.trim(), source.titlePlacement)
   return tiles
 }
 
@@ -1039,51 +923,46 @@ function shadeHex(hex, amount) {
   return `rgb(${r},${g},${b})`
 }
 
-// 액자: each photo sits behind its own frame band and mat, like a print
-// bought from a photo studio rather than a loose photo taped to a page.
+// One frame and mat surround the entire collage; their widths never consume
+// individual photo cells as the album grows.
 function drawFramedGrid(ctx, w, h, ordered, source, style) {
   const unit = Math.min(w, h)
   ctx.save()
+  const outer = unit * .022
+  const frameWidth = unit * Math.max(.018, style.frameWidth * 1.6)
+  const matWidth = unit * .042
   ctx.fillStyle = style.backdrop
   ctx.fillRect(0, 0, w, h)
-  const tiles = []
-  const count = ordered.length
-  if (count) {
-    const margin = unit * .052
-    const cellGap = unit * .03
-    const innerW = Math.max(1, w - margin * 2)
-    const innerH = Math.max(1, h - margin * 2)
-    const columns = Math.max(1, Math.min(count, Math.round(Math.sqrt(count * innerW / innerH))))
-    const cells = grid(ordered, margin, margin, innerW, innerH, columns, cellGap / 2)
-    const frameW = Math.max(1, unit * style.frameWidth)
-    const matW = Math.max(1, unit * style.matWidth)
-    cells.forEach(({ photo, x, y, w: cw, h: ch }) => {
-      if (cw <= 0 || ch <= 0) return
-      ctx.save()
-      ctx.shadowColor = 'rgba(0,0,0,.4)'
-      ctx.shadowBlur = unit * .013
-      ctx.shadowOffsetY = unit * .006
-      const sheen = ctx.createLinearGradient(x, y, x + cw, y + ch)
-      sheen.addColorStop(0, shadeHex(style.frameColor, 18))
-      sheen.addColorStop(.55, style.frameColor)
-      sheen.addColorStop(1, shadeHex(style.frameColor, -22))
-      ctx.fillStyle = sheen
-      ctx.fillRect(x, y, cw, ch)
-      ctx.restore()
-      const mx = x + frameW, my = y + frameW, mw = cw - frameW * 2, mh = ch - frameW * 2
-      if (mw > 0 && mh > 0) {
-        ctx.fillStyle = style.matColor
-        ctx.fillRect(mx, my, mw, mh)
-      }
-      const ix = mx + matW, iy = my + matW, iw = mw - matW * 2, ih = mh - matW * 2
-      if (iw > 0 && ih > 0) {
-        fillPhoto(ctx, photo, ix, iy, iw, ih)
-        tiles.push({ photo, x: ix, y: iy, w: iw, h: ih })
-      }
-    })
+  const sheen = ctx.createLinearGradient(0,0,w,h)
+  sheen.addColorStop(0,shadeHex(style.frameColor,25))
+  sheen.addColorStop(.48,style.frameColor)
+  sheen.addColorStop(1,shadeHex(style.frameColor,-24))
+  ctx.fillStyle = sheen
+  ctx.fillRect(outer,outer,w-outer*2,h-outer*2)
+  ctx.strokeStyle='rgba(255,255,255,.22)'
+  ctx.lineWidth=Math.max(.5,unit*.0012)
+  ctx.strokeRect(outer+frameWidth*.2,outer+frameWidth*.2,w-(outer+frameWidth*.2)*2,h-(outer+frameWidth*.2)*2)
+  const mat=outer+frameWidth
+  ctx.fillStyle=style.matColor
+  ctx.fillRect(mat,mat,w-mat*2,h-mat*2)
+  const inner=mat+matWidth
+  const caption=source.title.trim() || source.subtitle.trim()
+  const foot=caption ? unit*.075 : 0
+  const area={x:inner,y:inner,w:w-inner*2,h:h-inner*2-foot}
+  ctx.fillStyle=element('color').value
+  ctx.fillRect(area.x,area.y,area.w,area.h)
+  const tiles=justified(ordered,area.w,area.h,false).map(t=>({...t,x:t.x+area.x,y:t.y+area.y}))
+  paintTiles(ctx,tiles,source.gap/2)
+  ctx.strokeStyle='rgba(0,0,0,.32)'
+  ctx.lineWidth=Math.max(.5,unit*.001)
+  ctx.strokeRect(area.x,area.y,area.w,area.h)
+  if(caption){
+    ctx.fillStyle=style.matColor==='#15120E' ? '#E5D3B3' : '#342D25'
+    ctx.textAlign='center';ctx.textBaseline='middle'
+    ctx.font=`500 ${unit*.021}px ${serifStack}`
+    ctx.fillText(source.title.trim() || source.subtitle.trim(),w/2,h-inner-foot*.43,area.w*.9)
   }
   ctx.restore()
-  paintSlip(ctx, w, h, source.title.trim(), source.subtitle.trim(), source.titlePlacement)
   return tiles
 }
 
@@ -1109,165 +988,39 @@ function drawFrameWalnut(ctx, w, h, ordered, source) {
 }
 
 /* ── 우표 시트 ── */
-function drawStamp(ctx, w, h, ordered, source) {
-  const unit = Math.min(w, h)
-  ctx.save()
-  ctx.fillStyle = '#E7DCC4'
-  ctx.fillRect(0, 0, w, h)
-  const tiles = []
-  const count = ordered.length
-  const m = unit * .045
-  const head = unit * .052
-  ctx.fillStyle = 'rgba(74,60,42,.72)'
-  ctx.font = `600 ${Math.round(unit * .016)}px ${monoStack}`
-  ctx.textAlign = 'left'
-  ctx.textBaseline = 'middle'
-  if ('letterSpacing' in ctx) ctx.letterSpacing = (unit * .0034).toFixed(2) + 'px'
-  ctx.fillText('PICOLLA POST', m, m + head * .34)
-  ctx.textAlign = 'right'
-  ctx.fillText(`${count} ${count === 1 ? 'STAMP' : 'STAMPS'}`, w - m, m + head * .34)
-  if ('letterSpacing' in ctx) ctx.letterSpacing = '0px'
-  if (count) {
-    const areaY = m + head
-    const areaH = Math.max(1, h - m - areaY)
-    const {cols, rows} = fitGrid(count, w - m * 2, areaH)
-    const cellW = (w - m * 2) / cols
-    const cellH = areaH / rows
-    const ratio = 1.26
-    const stampW = Math.min(cellW * .86, cellH * .86 * ratio)
-    const stampH = stampW / ratio
-    const pitch = stampW / 9
-    const bite = pitch * .30
-    let index = 0
-    for (let row = 0; row < rows && index < count; row++) {
-      const used = Math.min(cols, count - index)
-      const rowX = m + (w - m * 2 - used * cellW) / 2
-      for (let col = 0; col < used; col++) {
-        const x = rowX + (col + .5) * cellW - stampW / 2
-        const y = areaY + (row + .5) * cellH - stampH / 2
-        const photo = ordered[index++]
-        ctx.fillStyle = '#FCF8EE'
-        ctx.fillRect(x, y, stampW, stampH)
-        ctx.fillStyle = '#E7DCC4'
-        for (let px = x + pitch / 2; px < x + stampW; px += pitch) {
-          circlePath(ctx, px, y, bite)
-          ctx.fill()
-          circlePath(ctx, px, y + stampH, bite)
-          ctx.fill()
-        }
-        for (let py = y + pitch / 2; py < y + stampH; py += pitch) {
-          circlePath(ctx, x, py, bite)
-          ctx.fill()
-          circlePath(ctx, x + stampW, py, bite)
-          ctx.fill()
-        }
-        const inset = stampW * .07
-        fillPhoto(ctx, photo, x + inset, y + inset, stampW - inset * 2, stampH - inset * 2)
-        ctx.strokeStyle = 'rgba(74,60,42,.30)'
-        ctx.lineWidth = Math.max(1, unit * .0008)
-        ctx.strokeRect(x + inset, y + inset, stampW - inset * 2, stampH - inset * 2)
-        tiles.push({photo, x, y, w: stampW, h: stampH})
-      }
-    }
+function drawStamp(ctx,w,h,ordered,source) {
+  const unit=Math.min(w,h),m=unit*.035
+  ctx.save();ctx.fillStyle='#E7DCC4';ctx.fillRect(0,0,w,h)
+  ctx.fillStyle='#69563E';ctx.font=`600 ${unit*.016}px ${monoStack}`;ctx.textAlign='left';ctx.textBaseline='middle'
+  ctx.fillText(source.title.trim()||'PICOLLA POST',m,m+unit*.018,w-m*2)
+  const top=m+unit*.045
+  const cells=grid(ordered,m,top,w-m*2,h-top-m)
+  const tiles=[]
+  for(const cell of cells){
+    const pad=Math.min(cell.w,cell.h)*.075
+    const x=cell.x+pad,y=cell.y+pad,cw=cell.w-pad*2,ch=cell.h-pad*2
+    ctx.fillStyle='#FAF6EC';ctx.fillRect(x,y,cw,ch)
+    const pitch=Math.min(cw,ch)/7,bite=pitch*.22
+    ctx.fillStyle='#E7DCC4'
+    for(let px=x+pitch/2;px<x+cw;px+=pitch){circlePath(ctx,px,y,bite);ctx.fill();circlePath(ctx,px,y+ch,bite);ctx.fill()}
+    for(let py=y+pitch/2;py<y+ch;py+=pitch){circlePath(ctx,x,py,bite);ctx.fill();circlePath(ctx,x+cw,py,bite);ctx.fill()}
+    const inset=Math.min(cw,ch)*.08
+    const tile=fitPhotoTile({photo:cell.photo,x:x+inset,y:y+inset,w:cw-inset*2,h:ch-inset*2})
+    fillPhoto(ctx,tile.photo,tile.x,tile.y,tile.w,tile.h);tiles.push(tile)
   }
-  ctx.restore()
-  return tiles
+  ctx.restore();return tiles
 }
 
 /* ── 부채꼴 카드 덱 ── */
-function drawFandeck(ctx, w, h, ordered, source) {
-  const unit = Math.min(w, h)
-  ctx.save()
-  const surface = ctx.createRadialGradient(w * .5, h * .92, unit * .08, w * .5, h * .6, Math.max(w, h) * .9)
-  surface.addColorStop(0, '#2A2219')
-  surface.addColorStop(.55, '#171310')
-  surface.addColorStop(1, '#0A0807')
-  ctx.fillStyle = surface
-  ctx.fillRect(0, 0, w, h)
-  const tiles = []
-  const count = ordered.length
-  if (count) {
-    const sweep = Math.max(1.5, Math.min(2.35, 2.6 - count * .03))
-    const cardH = Math.max(unit * .22, Math.min(unit * .48, unit * .44 * Math.pow(18 / Math.max(4, count), .28)))
-    const cardW = cardH * .74
-    const radius = Math.max(cardH * 1.1, w * 1.06 / (2 * Math.sin(sweep / 2)))
-    const pivotY = radius + h * .34
-    const pad = cardW * .05
-    ordered.forEach((photo, index) => {
-      const t = count === 1 ? .5 : index / (count - 1)
-      const angle = -sweep / 2 + sweep * t
-      const cx = w / 2 + Math.sin(angle) * radius
-      const cy = pivotY - Math.cos(angle) * radius
-      ctx.save()
-      ctx.translate(cx, cy)
-      ctx.rotate(angle)
-      ctx.shadowColor = 'rgba(0,0,0,.6)'
-      ctx.shadowBlur = cardW * .18
-      ctx.shadowOffsetY = cardW * .05
-      ctx.fillStyle = '#FBF7EE'
-      roundRect(ctx, -cardW / 2, -cardH / 2, cardW, cardH, cardW * .05)
-      ctx.fill()
-      ctx.shadowColor = 'transparent'
-      ctx.shadowBlur = 0
-      ctx.shadowOffsetY = 0
-      ctx.save()
-      roundRect(ctx, -cardW / 2 + pad, -cardH / 2 + pad, cardW - pad * 2, cardH - pad * 2, cardW * .035)
-      ctx.clip()
-      fillPhoto(ctx, photo, -cardW / 2 + pad, -cardH / 2 + pad, cardW - pad * 2, cardH - pad * 2)
-      ctx.restore()
-      ctx.restore()
-      tiles.push({photo, x: cx - cardW / 2, y: cy - cardH / 2, w: cardW, h: cardH, angle})
-    })
-  }
-  ctx.restore()
-  paintSlip(ctx, w, h, source.title.trim(), source.subtitle.trim(), source.titlePlacement)
-  return tiles
+function drawFandeck(ctx,w,h,ordered,source) {
+  // Repeated small card fans remain legible for a large album; never stack
+  // hundreds of cards onto one arc where only the last card is visible.
+  return drawPhotoCards(ctx,w,h,ordered,source,'fan')
 }
 
 /* ── 대각선 띠 ── */
-function drawDiagonal(ctx, w, h, ordered, source) {
-  const unit = Math.min(w, h)
-  ctx.save()
-  const base = ctx.createLinearGradient(0, 0, w, h)
-  base.addColorStop(0, '#161310')
-  base.addColorStop(1, '#0A0807')
-  ctx.fillStyle = base
-  ctx.fillRect(0, 0, w, h)
-  const tiles = []
-  const count = ordered.length
-  if (count) {
-    const angle = -.26
-    const cos = Math.cos(angle)
-    const sin = Math.sin(angle)
-    const boxW = Math.abs(w * cos) + Math.abs(h * sin)
-    const boxH = Math.abs(w * sin) + Math.abs(h * cos)
-    const bands = count <= 4 ? 1 : count <= 9 ? 2 : count <= 20 ? 3 : 4
-    const per = Math.ceil(count / bands)
-    const bandGap = unit * .012
-    const bandH = boxH / bands
-    ctx.translate(w / 2, h / 2)
-    ctx.rotate(angle)
-    let start = 0
-    for (let band = 0; band < bands; band++) {
-      const group = ordered.slice(start, start + per)
-      start += per
-      if (!group.length) continue
-      const top = -boxH / 2 + band * bandH
-      for (const tile of justified(group, boxW, Math.max(1, bandH - bandGap), false)) {
-        const x = -boxW / 2 + tile.x
-        const y = top + bandGap / 2 + tile.y
-        fillPhoto(ctx, tile.photo, x, y, tile.w, tile.h)
-        const cxr = x + tile.w / 2
-        const cyr = y + tile.h / 2
-        const cx = w / 2 + cxr * cos - cyr * sin
-        const cy = h / 2 + cxr * sin + cyr * cos
-        tiles.push({photo: tile.photo, x: cx - tile.w / 2, y: cy - tile.h / 2, w: tile.w, h: tile.h, angle})
-      }
-    }
-  }
-  ctx.restore()
-  paintSlip(ctx, w, h, source.title.trim(), source.subtitle.trim(), source.titlePlacement)
-  return tiles
+function drawDiagonal(ctx,w,h,ordered,source) {
+  return drawPhotoCards(ctx,w,h,ordered,source,'diagonal')
 }
 
 /* ── 황금비율 ── */
@@ -1343,267 +1096,127 @@ function drawGolden(ctx, w, h, ordered, source) {
 }
 
 /* ── 육각 벌집 ── */
-function drawHoneycomb(ctx, w, h, ordered, source) {
-  const unit = Math.min(w, h)
-  ctx.save()
-  const base = ctx.createLinearGradient(0, 0, w, h)
-  base.addColorStop(0, '#191208')
-  base.addColorStop(1, '#0A0806')
-  ctx.fillStyle = base
-  ctx.fillRect(0, 0, w, h)
-  const tiles = []
-  const count = ordered.length
-  if (count) {
-    const {cols, rows} = fitGrid(count, w, h)
-    const sqrt3 = Math.sqrt(3)
-    const r = Math.min(w / (cols * sqrt3 + .5), h / (2 + (rows - 1) * 1.5))
-    const pitchX = sqrt3 * r
-    const pitchY = 1.5 * r
-    let index = 0
-    for (let row = 0; row < rows && index < count; row++) {
-      const used = Math.min(cols, count - index)
-      const rowWidth = used * pitchX
-      const rowStart = (w - rowWidth) / 2 + pitchX / 2
-      const cy = (h - (2 * r + (rows - 1) * pitchY)) / 2 + r + row * pitchY
-      for (let col = 0; col < used; col++) {
-        const cx = rowStart + col * pitchX
-        const photo = ordered[index++]
-        clipFill(ctx, photo, cx - pitchX / 2, cy - r, pitchX, 2 * r, c => hexPath(c, cx, cy, r * .955))
-        tiles.push({photo, x: cx - pitchX / 2, y: cy - r, w: pitchX, h: 2 * r})
-      }
+function drawHoneycomb(ctx,w,h,ordered,source) {
+  const unit=Math.min(w,h),margin=unit*.025
+  ctx.save();paintStudioBackdrop(ctx,w,h,'#1C1711')
+  const caption=source.title.trim()||source.subtitle.trim(),foot=caption?unit*.07:0
+  const availableH=h-margin*2-foot
+  const plan=fitGrid(ordered.length,w-margin*2,availableH)
+  const rows=plan.rows,base=Math.floor(ordered.length/rows),extra=ordered.length%rows
+  const maxCols=base+(extra?1:0)
+  const r=Math.min((w-margin*2)/(Math.max(1,maxCols)*Math.sqrt(3)+.5),availableH/(2+(rows-1)*1.5))
+  const pitchX=Math.sqrt(3)*r,pitchY=r*1.5
+  const blockH=2*r+(rows-1)*pitchY
+  const tiles=[];let index=0
+  for(let row=0;row<rows;row++){
+    const used=base+(row<extra?1:0)
+    const cy=margin+(availableH-blockH)/2+r+row*pitchY
+    const start=(w-used*pitchX)/2+pitchX/2
+    for(let col=0;col<used;col++){
+      const cx=start+col*pitchX,photo=ordered[index++]
+      clipFill(ctx,photo,cx-pitchX/2,cy-r,pitchX,2*r,c=>hexPath(c,cx,cy,r*.95))
+      tiles.push({photo,x:cx-pitchX/2,y:cy-r,w:pitchX,h:r*2})
     }
   }
-  ctx.restore()
-  paintSlip(ctx, w, h, source.title.trim(), source.subtitle.trim(), source.titlePlacement)
-  return tiles
+  if(caption){ctx.font=`500 ${unit*.02}px ${serifStack}`;ctx.fillStyle='#E5D3B3';ctx.textAlign='center';ctx.fillText(caption,w/2,h-margin,w*.9)}
+  ctx.restore();return tiles
 }
 
 /* ── 마름모 격자 ── */
-function drawDiamond(ctx, w, h, ordered, source) {
-  const unit = Math.min(w, h)
-  ctx.save()
-  const base = ctx.createLinearGradient(0, 0, 0, h)
-  base.addColorStop(0, '#16130F')
-  base.addColorStop(1, '#0A0806')
-  ctx.fillStyle = base
-  ctx.fillRect(0, 0, w, h)
-  const tiles = []
-  const count = ordered.length
-  if (count) {
-    const {cols, rows} = fitGrid(count, w, h)
-    const cellW = w / cols
-    const cellH = h / rows
-    const halfW = cellW * .47
-    const halfH = cellH * .47
-    let index = 0
-    for (let row = 0; row < rows && index < count; row++) {
-      const used = Math.min(cols, count - index)
-      for (let col = 0; col < used; col++) {
-        const cx = (w - used * cellW) / 2 + (col + .5) * cellW
-        const cy = (row + .5) * cellH
-        const photo = ordered[index++]
-        clipFill(ctx, photo, cx - halfW, cy - halfH, halfW * 2, halfH * 2, c => diamondPath(c, cx, cy, halfW, halfH))
-        ctx.save()
-        ctx.beginPath()
-        diamondPath(ctx, cx, cy, halfW, halfH)
-        ctx.strokeStyle = 'rgba(210,180,134,.26)'
-        ctx.lineWidth = Math.max(1, unit * .0014)
-        ctx.stroke()
-        ctx.restore()
-        tiles.push({photo, x: cx - halfW, y: cy - halfH, w: halfW * 2, h: halfH * 2})
-      }
-    }
-  }
-  ctx.restore()
-  paintSlip(ctx, w, h, source.title.trim(), source.subtitle.trim(), source.titlePlacement)
-  return tiles
+function drawDiamond(ctx,w,h,ordered,source) {
+  const unit=Math.min(w,h),m=unit*.025
+  ctx.save();paintStudioBackdrop(ctx,w,h,'#1A1714')
+  const caption=source.title.trim()||source.subtitle.trim(),foot=caption?unit*.07:0
+  const cells=grid(ordered,m,m,w-m*2,h-m*2-foot)
+  const tiles=[]
+  cells.forEach(cell=>{
+    const halfW=cell.w*.46,halfH=cell.h*.46,cx=cell.x+cell.w/2,cy=cell.y+cell.h/2
+    clipFill(ctx,cell.photo,cx-halfW,cy-halfH,halfW*2,halfH*2,c=>diamondPath(c,cx,cy,halfW,halfH))
+    tiles.push({photo:cell.photo,x:cx-halfW,y:cy-halfH,w:halfW*2,h:halfH*2})
+  })
+  if(caption){ctx.font=`500 ${unit*.02}px ${serifStack}`;ctx.fillStyle='#E5D3B3';ctx.textAlign='center';ctx.fillText(caption,w/2,h-m,w*.9)}
+  ctx.restore();return tiles
 }
 
 /* ── 방사형 ── */
-function drawMandala(ctx, w, h, ordered, source) {
-  const unit = Math.min(w, h)
-  const cx = w / 2
-  const cy = h / 2
-  ctx.save()
-  const bg = ctx.createRadialGradient(cx, cy, unit * .03, cx, cy, Math.max(w, h) * .72)
-  bg.addColorStop(0, '#2C2218')
-  bg.addColorStop(.5, '#17120D')
-  bg.addColorStop(1, '#0A0806')
-  ctx.fillStyle = bg
-  ctx.fillRect(0, 0, w, h)
-  const tiles = []
-  const count = ordered.length
-  if (count) {
-    const lead = ordered[0]
-    const rest = ordered.slice(1)
-    const r0 = unit * (rest.length <= 3 ? .21 : rest.length <= 8 ? .18 : .15)
-    circlePath(ctx, cx, cy, r0 * 1.045)
-    ctx.fillStyle = 'rgba(210,180,134,.26)'
-    ctx.fill()
-    clipFill(ctx, lead, cx - r0, cy - r0, r0 * 2, r0 * 2, c => { c.arc(cx, cy, r0, 0, Math.PI * 2) })
-    tiles.push({photo: lead, x: cx - r0, y: cy - r0, w: r0 * 2, h: r0 * 2})
-    if (rest.length) {
-      const maxR = Math.min(w, h) * .5 - unit * .018
-      let rad = Math.sqrt(Math.max(1, maxR * maxR - Math.pow(r0 * 1.75, 2)) / rest.length) * .86
-      let rings = []
-      for (let attempt = 0; attempt < 8; attempt++) {
-        rings = []
-        const step = Math.max(unit * .02, rad * 2.18)
-        for (let orbit = r0 * 1.75; orbit <= maxR + .5; orbit += step) {
-          const cap = Math.max(3, Math.floor(2 * Math.PI * orbit / (rad * 2.15)))
-          rings.push({orbit, cap})
-        }
-        const totalCap = rings.reduce((sum, ring) => sum + ring.cap, 0)
-        if (totalCap >= rest.length && (rings.length >= 2 || rest.length <= 7)) break
-        rad *= .84
+function drawMandala(ctx,w,h,ordered,source) {
+  const unit=Math.min(w,h),cx=w/2,cy=h/2
+  ctx.save();paintStudioBackdrop(ctx,w,h,'#241C15')
+  const tiles=[],count=ordered.length
+  if(count){
+    const caption=source.title.trim()||source.subtitle.trim()
+    const maxR=unit*(caption?.42:.46)
+    const centerR=count<=4?maxR*.43:Math.max(unit*.055,maxR*.23)
+    const lead=ordered[0]
+    clipFill(ctx,lead,cx-centerR,cy-centerR,centerR*2,centerR*2,c=>c.arc(cx,cy,centerR,0,Math.PI*2))
+    tiles.push({photo:lead,x:cx-centerR,y:cy-centerR,w:centerR*2,h:centerR*2})
+    const rest=ordered.slice(1)
+    if(rest.length){
+      let radius=Math.sqrt((maxR*maxR-centerR*centerR)/rest.length)*.72
+      let rings=[]
+      for(let attempt=0;attempt<60;attempt++){
+        rings=[]
+        for(let orbit=centerR+radius*1.5;orbit+radius<=maxR;orbit+=radius*2.15){rings.push({orbit,capacity:Math.max(1,Math.floor(Math.PI*orbit/(radius*1.08)))})}
+        if(rings.reduce((sum,r)=>sum+r.capacity,0)>=rest.length)break
+        radius*=.96
       }
-      const totalCap = Math.max(1, rings.reduce((sum, ring) => sum + ring.cap, 0))
-      ctx.strokeStyle = 'rgba(210,180,134,.12)'
-      ctx.lineWidth = Math.max(1, unit * .0008)
-      rings.forEach(ring => {
-        circlePath(ctx, cx, cy, ring.orbit)
-        ctx.stroke()
-      })
-      let index = 0
-      rings.forEach((ring, ringIndex) => {
-        const share = ringIndex === rings.length - 1
-          ? rest.length - index
-          : Math.round(rest.length * ring.cap / totalCap)
-        const n = Math.max(0, Math.min(ring.cap, share, rest.length - index))
-        if (!n) return
-        const rr = Math.min(rad, ring.orbit * Math.sin(Math.PI / Math.max(2, n)) * .92)
-        for (let j = 0; j < n; j++) {
-          const angle = -Math.PI / 2 + (j + .5) * Math.PI * 2 / n
-          const px = cx + Math.cos(angle) * ring.orbit
-          const py = cy + Math.sin(angle) * ring.orbit
-          const photo = rest[index++]
-          clipFill(ctx, photo, px - rr, py - rr, rr * 2, rr * 2, c => { c.arc(px, py, rr, 0, Math.PI * 2) })
-          tiles.push({photo, x: px - rr, y: py - rr, w: rr * 2, h: rr * 2})
+      const capacity=rings.reduce((sum,r)=>sum+r.capacity,0)
+      let index=0,remaining=rest.length,remainingCapacity=capacity
+      rings.forEach((ring,ri)=>{
+        const n=ri===rings.length-1?remaining:Math.min(ring.capacity,Math.round(remaining*ring.capacity/remainingCapacity))
+        remaining-=n;remainingCapacity-=ring.capacity
+        for(let j=0;j<n;j++){
+          const angle=-Math.PI/2+Math.PI*2*j/n
+          const x=cx+Math.cos(angle)*ring.orbit,y=cy+Math.sin(angle)*ring.orbit
+          const photo=rest[index++]
+          clipFill(ctx,photo,x-radius,y-radius,radius*2,radius*2,c=>c.arc(x,y,radius,0,Math.PI*2))
+          tiles.push({photo,x:x-radius,y:y-radius,w:radius*2,h:radius*2})
         }
       })
     }
+    if(caption){ctx.font=`500 ${unit*.02}px ${serifStack}`;ctx.fillStyle='#E5D3B3';ctx.textAlign='center';ctx.fillText(caption,w/2,h-unit*.025,w*.9)}
   }
-  ctx.restore()
-  paintSlip(ctx, w, h, source.title.trim(), source.subtitle.trim(), source.titlePlacement)
-  return tiles
+  ctx.restore();return tiles
 }
 
 /* ── 타임라인 ── */
-function drawTimeline(ctx, w, h, ordered, source) {
-  const unit = Math.min(w, h)
-  ctx.save()
-  const paper = ctx.createLinearGradient(0, 0, 0, h)
-  paper.addColorStop(0, '#F3EDE0')
-  paper.addColorStop(1, '#E5DCCA')
-  ctx.fillStyle = paper
-  ctx.fillRect(0, 0, w, h)
-  const tiles = []
-  const count = ordered.length
-  const top = unit * .075
-  const bottom = h - unit * .075
-  const axisX = w * .5
-  const line = Math.max(1, unit * .0012)
-  const photoDate = photo => photo.exifDate || (photo.file.lastModified ? new Date(photo.file.lastModified) : null)
-  const fmt = d => `${d.getFullYear()}.${String(d.getMonth() + 1).padStart(2, '0')}.${String(d.getDate()).padStart(2, '0')}`
-  const stamps = ordered.map(photoDate).filter(Boolean)
-  const rangeLabel = stamps.length
-    ? (() => {
-        const min = fmt(new Date(Math.min(...stamps)))
-        const max = fmt(new Date(Math.max(...stamps)))
-        return min === max ? min : `${min}  –  ${max}`
-      })()
-    : ''
-  ctx.strokeStyle = 'rgba(58,48,34,.35)'
-  ctx.lineWidth = line
-  ctx.beginPath()
-  ctx.moveTo(axisX, top - unit * .02)
-  ctx.lineTo(axisX, bottom + unit * .02)
-  ctx.stroke()
-  if (count) {
-    const wide = count > 8
-    const perSide = wide ? 2 : 1
-    const rows = Math.max(1, Math.ceil(count / (perSide * 2)))
-    const rowH = (bottom - top) / rows
-    const offAxis = unit * .038
-    const sideSpace = axisX - unit * .05
-    const photoW = wide
-      ? Math.max(6, Math.min(sideSpace / 2 - unit * .012, rowH * 1.5))
-      : Math.max(6, Math.min(w * .34, rowH * 1.5))
-    const photoH = Math.max(4, rowH * .86)
-    const slotGap = unit * .008
-    let index = 0
-    for (let row = 0; row < rows && index < count; row++) {
-      const cy = top + (row + .5) * rowH
-      const left = []
-      const right = []
-      for (let j = 0; j < perSide && index < count; j++) left.push(ordered[index++])
-      for (let j = 0; j < perSide && index < count; j++) right.push(ordered[index++])
-      const lead = row % 2 === 0 ? 'right' : 'left'
-      circlePath(ctx, axisX, cy, Math.max(1.5, unit * .0055))
-      ctx.fillStyle = '#8C6E42'
-      ctx.fill()
-      const place = (group, side) => {
-        group.forEach((photo, slot) => {
-          const y = cy - photoH / 2
-          const x = side === 'left'
-            ? axisX - offAxis - (group.length - slot) * (photoW + slotGap) + slotGap
-            : axisX + offAxis + slot * (photoW + slotGap)
-          fillPhoto(ctx, photo, x, y, photoW, photoH)
-          ctx.strokeStyle = 'rgba(58,48,34,.22)'
-          ctx.lineWidth = line
-          ctx.strokeRect(x + .5, y + .5, Math.max(1, photoW - 1), Math.max(1, photoH - 1))
-          const near = side === 'left' ? x + photoW : x
-          ctx.strokeStyle = 'rgba(58,48,34,.30)'
-          ctx.beginPath()
-          ctx.moveTo(near, cy)
-          ctx.lineTo(side === 'left' ? axisX - unit * .012 : axisX + unit * .012, cy)
-          ctx.stroke()
-          tiles.push({photo, x, y, w: photoW, h: photoH})
-        })
-      }
-      if (lead === 'left') {
-        place(left, 'left')
-        place(right, 'right')
-      } else {
-        place(right, 'right')
-        place(left, 'left')
-      }
-    }
-    if (rangeLabel) {
-      ctx.font = `600 ${Math.round(unit * .0165)}px ${monoStack}`
-      ctx.textAlign = 'center'
-      ctx.textBaseline = 'middle'
-      const textW = ctx.measureText(rangeLabel).width
-      const padX = unit * .016
-      const pillH = unit * .032
-      const pillW = textW + padX * 2
-      const cy = h / 2
-      roundRect(ctx, axisX - pillW / 2, cy - pillH / 2, pillW, pillH, pillH / 2)
-      ctx.fillStyle = '#E5DCCA'
-      ctx.fill()
-      ctx.strokeStyle = 'rgba(58,48,34,.4)'
-      ctx.lineWidth = line
-      ctx.stroke()
-      ctx.fillStyle = '#4A3D28'
-      ctx.fillText(rangeLabel, axisX, cy + unit * .0015)
-    }
-    if (source.title.trim() || source.subtitle.trim()) {
-      ctx.textAlign = 'left'
-      ctx.textBaseline = 'alphabetic'
-      ctx.fillStyle = 'rgba(58,48,34,.66)'
-      if (source.title.trim()) {
-        ctx.font = `500 ${Math.round(unit * .021)}px ${serifStack}`
-        ctx.fillText(source.title.trim(), unit * .045, unit * .05, w * .6)
-      }
-      if (source.subtitle.trim()) {
-        ctx.font = `500 ${Math.round(unit * .014)}px ${serifStack}`
-        ctx.fillStyle = 'rgba(58,48,34,.5)'
-        ctx.fillText(source.subtitle.trim(), unit * .045, unit * .05 + unit * .026, w * .6)
-      }
+function drawTimeline(ctx,w,h,ordered,source) {
+  const unit=Math.min(w,h),margin=unit*.035
+  ctx.save();ctx.fillStyle='#F3EEE3';ctx.fillRect(0,0,w,h)
+  const dated=ordered.map((photo,index)=>({photo,index,stamp:photoDateValue(photo)}))
+    .sort((a,b)=>(a.stamp?.date.getTime()??Infinity)-(b.stamp?.date.getTime()??Infinity)||a.index-b.index)
+  const groups=[]
+  for(const entry of dated){
+    const d=entry.stamp?.date
+    const key=d ? `${d.getFullYear()}.${String(d.getMonth()+1).padStart(2,'0')}` : '날짜 없음'
+    let group=groups[groups.length-1]
+    if(!group || group.key!==key){group={key,photos:[]};groups.push(group)}
+    group.photos.push(entry.photo)
+  }
+  const fallback=dated.filter(e=>e.stamp?.source==='파일 날짜').length
+  ctx.fillStyle='#3B342A';ctx.textAlign='left';ctx.textBaseline='middle'
+  ctx.font=`500 ${unit*.029}px ${serifStack}`
+  ctx.fillText(source.title.trim() || '시간을 따라 모은 순간',margin,margin+unit*.018,w-margin*2)
+  ctx.font=`400 ${unit*.013}px system-ui`
+  ctx.fillStyle='#786E60'
+  ctx.fillText(source.subtitle.trim() || (fallback ? `월별 기록 · 파일 날짜로 정리한 사진 ${fallback}장` : '촬영일로 정리한 월별 기록'),margin,margin+unit*.055,w-margin*2)
+  const y=margin+unit*.085,areaH=h-y-margin,tiles=[]
+  if(groups.length){
+    const regions=squarify(groups.map(group=>({photo:group,weight:Math.max(2,group.photos.length)})),margin,y,w-margin*2,areaH)
+    for(const region of regions){
+      const group=region.photo
+      const pad=Math.min(unit*.009,Math.min(region.w,region.h)*.04)
+      const labelH=Math.min(unit*.028,region.h*.15)
+      ctx.fillStyle='#E7DECE';ctx.fillRect(region.x+pad,region.y+pad,region.w-pad*2,region.h-pad*2)
+      ctx.fillStyle='#5B4B37';ctx.textAlign='left';ctx.textBaseline='middle'
+      ctx.font=`600 ${Math.min(unit*.014,labelH*.58)}px system-ui`
+      ctx.fillText(`${group.key} · ${group.photos.length}장`,region.x+pad*2,region.y+pad+labelH*.5,region.w-pad*4)
+      const area={x:region.x+pad*2,y:region.y+pad+labelH,w:region.w-pad*4,h:region.h-pad*3-labelH}
+      const boxes=justified(group.photos,area.w,area.h,false).map(t=>({...t,x:t.x+area.x,y:t.y+area.y}))
+      paintTiles(ctx,boxes,Math.min(source.gap/2,unit*.0025));tiles.push(...boxes)
     }
   }
-  ctx.restore()
-  return tiles
+  ctx.restore();return tiles
 }
 
 const specialLayouts = {
@@ -1732,21 +1345,55 @@ function crossGrid(items, w, h) {
   return tiles.length ? tiles : grid(items, 0, 0, w, h)
 }
 
-// Tiles a heart/circle composition over the shape's own bounding box
-// (instead of the whole canvas) and drops any cell whose center falls
-// outside the outline, so the global clip only ever trims a cell's edge
-// rather than cutting a tile roughly in half.
-function shapeGrid(items, w, h, shapeName) {
-  if (!items.length) return []
-  const cx = w / 2, cy = h / 2
-  const radius = Math.min(w, h) * .44
-  const { path, bbox } = shapeOutline(shapeName, radius)
-  if (!shapeGrid._probe) shapeGrid._probe = document.createElement('canvas').getContext('2d')
-  const probe = shapeGrid._probe
-  const inside = (x, y) => probe.isPointInPath(path, x - cx, y - cy)
-  const tiles = grid(items, cx + bbox.x, cy + bbox.y, bbox.w, bbox.h)
-  const kept = tiles.filter(t => inside(t.x + t.w / 2, t.y + t.h / 2))
-  return kept.length ? kept : tiles
+// Build enough complete cells inside a rasterized silhouette, then assign
+// every photo once. The outline must never discard already assigned photos.
+function shapeGrid(items,w,h,shapeName) {
+  if(!items.length)return []
+  // Find complete cells inside the silhouette BEFORE assigning photos.
+  // The old code assigned first, then discarded photos outside the outline.
+  const probe=document.createElement('canvas')
+  const scale=384/Math.max(w,h)
+  probe.width=Math.max(1,Math.round(w*scale));probe.height=Math.max(1,Math.round(h*scale))
+  const ctx=probe.getContext('2d',{willReadFrequently:true})
+  ctx.scale(scale,scale);ctx.fillStyle='#fff'
+  if(shapeName==='letter'){
+    const text=element('letter').value.trim()||'P'
+    ctx.textAlign='center';ctx.textBaseline='alphabetic'
+    let size=Math.min(w,h)*.85
+    ctx.font=`900 ${size}px system-ui`
+    const metrics=ctx.measureText(text)
+    const height=(metrics.actualBoundingBoxAscent||size*.8)+(metrics.actualBoundingBoxDescent||size*.2)
+    size*=Math.min(1,w*.85/Math.max(1,metrics.width),h*.85/height)
+    ctx.font=`900 ${size}px system-ui`
+    const fitted=ctx.measureText(text)
+    const ascent=fitted.actualBoundingBoxAscent||size*.8,descent=fitted.actualBoundingBoxDescent||size*.2
+    ctx.fillText(text,w/2,h/2+(ascent-descent)/2)
+  }else{
+    ctx.translate(w/2,h/2)
+    ctx.fill(shapeOutline(shapeName,Math.min(w,h)*.44).path)
+  }
+  const data=ctx.getImageData(0,0,probe.width,probe.height).data
+  const inside=(x,y)=>{
+    const px=Math.floor(x*scale),py=Math.floor(y*scale)
+    return px>=0&&py>=0&&px<probe.width&&py<probe.height&&data[(py*probe.width+px)*4+3]>200
+  }
+  let cells=[]
+  for(let density=Math.max(2,Math.ceil(Math.sqrt(items.length)));density<=Math.max(80,Math.sqrt(items.length)*7);density++){
+    const side=Math.min(w,h)/density
+    const cols=Math.floor(w/side),rows=Math.floor(h/side)
+    cells=[]
+    for(let row=0;row<rows;row++)for(let col=0;col<cols;col++){
+      const x=(w-cols*side)/2+col*side,y=(h-rows*side)/2+row*side
+      let valid=true
+      for(const dx of [.05,.5,.95])for(const dy of [.05,.5,.95])if(!inside(x+side*dx,y+side*dy))valid=false
+      if(valid)cells.push({x:x+side*.035,y:y+side*.035,w:side*.93,h:side*.93})
+    }
+    if(cells.length>=items.length)break
+  }
+  if(cells.length<items.length)return justified(items,w*.8,h*.8).map(t=>({...t,x:t.x+w*.1,y:t.y+h*.1}))
+  // Distribute the final cell count across the whole silhouette, keeping every
+  // input exactly once instead of dropping the outside photos.
+  return items.map((photo,i)=>({photo,...cells[Math.min(cells.length-1,Math.floor((i+.5)*cells.length/items.length))]}))
 }
 
 function draw(canvas, maxSide, composition) {
@@ -1766,7 +1413,7 @@ function draw(canvas, maxSide, composition) {
   const offsetY = !overlayTitle && titlePlacement === 'top' ? band : 0
   const background = element('color').value
   const ordered = element('sort').checked
-    ? [...photos].sort((a, b) => a.file.lastModified - b.file.lastModified)
+    ? [...photos].sort((a,b)=>(photoDateValue(a)?.date.getTime()??Infinity)-(photoDateValue(b)?.date.getTime()??Infinity))
     : photos
   const gap = Number(element('gap').value) * unit / 1080
   const shade = element('shadow').checked
@@ -1776,16 +1423,21 @@ function draw(canvas, maxSide, composition) {
     if (canvas === preview) previewTiles = painted
     return
   }
+  if (backgroundMode !== 'transparent' || element('format').value === 'jpeg') {
+    if (backgroundMode === 'studio-warm' || backgroundMode === 'studio-blue') {
+      paintStudioBackdrop(ctx,w,h,backgroundMode === 'studio-blue' ? '#102D3D' : '#362719')
+    } else {ctx.fillStyle=background;ctx.fillRect(0,0,w,h)}
+  }
   ctx.save()
   ctx.translate(0, offsetY)
-  const letterMask = mode === 'shape' && element('shape').value === 'letter'
-  if (mode === 'shape' && !letterMask) mask(ctx, w, photoHeight)
+  // Do not mask after assignment: every source photo must remain visible.
   const tiles = layout(ordered, w, photoHeight, mode)
-  if (canvas === preview) previewTiles = tiles
+  if (canvas === preview) previewTiles = tiles.map(tile => ({...tile, y: tile.y + offsetY}))
   for (const { photo, x, y, w: tileWidth, h: tileHeight, angle, frame } of tiles) {
     const { img, file } = photo
-    const width = Math.max(1, tileWidth - gap)
-    const height = Math.max(1, tileHeight - gap)
+    const shrink = 1 - Math.min(gap, Math.min(tileWidth, tileHeight) * .20) / Math.min(tileWidth, tileHeight)
+    const width = tileWidth * shrink
+    const height = tileHeight * shrink
     ctx.save()
     ctx.translate(x + tileWidth / 2, y + tileHeight / 2)
     if (shade) {
@@ -1828,57 +1480,20 @@ function draw(canvas, maxSide, composition) {
   ctx.restore()
   ctx.textAlign = 'center'
   ctx.textBaseline = 'middle'
-  if (letterMask) {
-    ctx.save()
-    ctx.translate(0, offsetY)
-    ctx.globalCompositeOperation = 'destination-in'
-    const letter = element('letter').value.trim() || 'P'
-    const ink = size => {
-      ctx.font = `900 ${size}px system-ui`
-      const box = ctx.measureText(letter)
-      return { width: box.width || size, height: (box.actualBoundingBoxAscent || 0) + (box.actualBoundingBoxDescent || 0) || size,
-        ascent: box.actualBoundingBoxAscent || 0, descent: box.actualBoundingBoxDescent || 0 }
-    }
-    let size = Math.min(w, photoHeight) * .87
-    const first = ink(size)
-    size *= Math.min(1, w * .88 / first.width, photoHeight * .88 / first.height)
-    const fitted = ink(size)
-    ctx.fillText(letter, w / 2, photoHeight / 2 + (fitted.ascent - fitted.descent) / 2)
-    ctx.restore()
-  }
-  ctx.globalCompositeOperation = 'destination-over'
-  if (backgroundMode !== 'transparent' || element('format').value === 'jpeg') {
-    if (mode === 'grid') {
-      paintStudioBackdrop(ctx, w, h, background)
-    } else {
-      ctx.fillStyle = background
-      ctx.fillRect(0, 0, w, h)
-    }
-  }
   ctx.globalCompositeOperation = 'source-over'
   if (overlayTitle) {
     paintSlip(ctx, w, h, title, subtitle, 'center')
   } else {
-    ctx.fillStyle = ['#29292c', '#000000'].includes(background) && backgroundMode !== 'transparent' ? '#fff' : '#252620'
-    if (titlePlacement === 'top') {
-      const pad = unit * .055
-      if (title) {
-        ctx.font = `700 ${unit * .053}px system-ui`
-        ctx.fillText(title, w / 2, pad + unit * .04, w * .9)
-      }
-      if (subtitle) {
-        ctx.font = `${unit * .03}px system-ui`
-        ctx.fillText(subtitle, w / 2, pad + (title ? unit * .082 : unit * .022), w * .9)
-      }
-    } else {
-      if (title) {
-        ctx.font = `700 ${unit * .053}px system-ui`
-        ctx.fillText(title, w / 2, photoHeight + unit * .048, w * .9)
-      }
-      if (subtitle) {
-        ctx.font = `${unit * .03}px system-ui`
-        ctx.fillText(subtitle, w / 2, h - unit * .032, w * .9)
-      }
+    const darkBackdrop = backgroundMode.startsWith('studio-') || ['#29292c', '#000000'].includes(background)
+    ctx.fillStyle = darkBackdrop && backgroundMode !== 'transparent' ? '#fff' : '#252620'
+    const textTop = titlePlacement === 'top' ? 0 : photoHeight
+    if (title) {
+      ctx.font = `700 ${unit * .053}px system-ui`
+      ctx.fillText(title, w / 2, textTop + unit * .045, w * .9)
+    }
+    if (subtitle) {
+      ctx.font = `${unit * .03}px system-ui`
+      ctx.fillText(subtitle, w / 2, textTop + unit * (title ? .115 : .03), w * .9)
     }
   }
 }
@@ -1886,27 +1501,39 @@ function draw(canvas, maxSide, composition) {
 function refresh() {
   const hasPhotos = photos.length > 0
   if (!hasPhotos) view = 'welcome'
+  if (view === 'proofs') view = 'editor'
   document.body.dataset.view = view
   element('welcome').hidden = view !== 'welcome'
-  element('proofs').hidden = view !== 'proofs'
   element('editor').hidden = view !== 'editor'
   element('library').hidden = !hasPhotos || view === 'welcome'
   element('resume').hidden = !hasPhotos
   document.querySelectorAll('.project-name').forEach(node => { node.textContent = projectName || '나의 콜라주' })
   element('open-folder').textContent = '사진 열기'
-  element('add').textContent = '사진 고르기'
-  if (view === 'proofs') {
-    updateProofNavigation()
-    for (const [idx, canvas] of [...element('proof-list').querySelectorAll('canvas')].entries()) draw(canvas, 560, compositions[idx])
-  }
+  element('add').textContent = '사진 추가'
   preview.hidden = !hasPhotos
   element('gap-value').value = element('gap').value
   syncTiles()
-  element('save').disabled = !hasPhotos || loading
+  element('save').disabled = !hasPhotos || loading || exporting
   element('count').textContent = '사진 ' + photos.length + '장'
+  if (element('editor-count')) element('editor-count').textContent = photos.length + '장으로 만드는 중'
+  if (element('new-project')) element('new-project').hidden = !hasPhotos
   element('shapes').hidden = element('layout').value !== 'shape'
   element('letters').hidden = element('shapes').hidden || element('shape').value !== 'letter'
-  if (view === 'editor' && hasPhotos) {
+  const current = compositions.find(item => item.mode === element('layout').value)
+  if (element('layout-summary')) element('layout-summary').textContent = (current?.name || '') + ' · 사진 ' + photos.length + '장'
+  if (element('open-layouts')) element('open-layouts').textContent = '구도 바꾸기 · ' + compositions.length + '개'
+  if (element('backdrop')) {
+    const themed = Boolean(specialLayouts[element('layout').value])
+    element('backdrop').value = themed ? 'theme' : backgroundMode
+    element('backdrop').disabled = themed
+    element('backdrop-theme').hidden = !themed
+    element('backdrop-note').hidden = !themed
+    element('backdrop-note').textContent = element('layout').value.startsWith('frame-')
+      ? '이 구도는 전용 액자 배경을 사용합니다. 아래에서 액자 안쪽 색을 바꿀 수 있어요.'
+      : '이 구도는 고유의 종이·필름·스튜디오 배경을 사용합니다.'
+    element('swatches').hidden = themed && !element('layout').value.startsWith('frame-')
+  }
+  if (view === 'editor' && hasPhotos && !loading && !exporting) {
     draw(preview, 1200)
     if (selectedPhoto) selectPhoto(selectedPhoto)
   }
@@ -1920,7 +1547,8 @@ function enterEditor() {
   view = 'editor'
   refresh()
   revealCanvas()
-  element('editor-title').focus()
+  window.scrollTo({ top: 0, behavior: 'instant' })
+  element('editor-title').focus({ preventScroll: true })
 }
 element('home').onclick = () => {
   view = 'welcome'
@@ -1928,10 +1556,10 @@ element('home').onclick = () => {
   selectPhoto(undefined)
   refresh()
   window.scrollTo(0, 0)
-  const homeTarget = element('browse') || element('home')
-  if (homeTarget) homeTarget.focus()
+  ;(element('start-photos') || element('home')).focus({ preventScroll: true })
 }
 element('resume').onclick = () => enterEditor()
+if (element('start-photos')) element('start-photos').onclick = () => openImport('replace')
 
 function revealCanvas() {
   if (preview.hidden) return
@@ -1941,42 +1569,63 @@ function revealCanvas() {
 }
 preview.addEventListener('animationend', () => preview.classList.remove('reveal'))
 
-for (const composition of compositions) {
-  const button = document.createElement('button')
-  button.className = 'proof'
-  const mount = document.createElement('span')
-  mount.className = 'mount'
-  const art = document.createElement('canvas')
-  art.setAttribute('aria-hidden', 'true')
-  mount.append(art)
-  const title = document.createElement('strong')
-  title.textContent = composition.name
-  const description = document.createElement('small')
-  description.textContent = composition.note
-  button.append(mount, title, description)
-  button.onclick = () => {
-    element('layout').value = composition.mode
-    element('title').value = compositionTitle(composition)
-    enterEditor()
-    commit()
+function openLayoutChooser() {
+  if (!photos.length || loading) return
+  const dialog = element('layout-dialog')
+  const filters = element('layout-filters')
+  const list = element('layout-options')
+  if (!dialog || !filters || !list) return
+  const run = ++layoutPreviewRun
+  filters.replaceChildren()
+  const groups = ['전체', ...new Set(compositions.map(item => item.group))]
+  for (const group of groups) {
+    const button = document.createElement('button')
+    button.type = 'button'
+    button.className = 'layout-filter'
+    const count = group === '전체' ? compositions.length : compositions.filter(item => item.group === group).length
+    button.textContent = group + ' ' + count
+    button.setAttribute('aria-pressed', String(layoutFilter === group))
+    button.onclick = () => { layoutFilter = group; openLayoutChooser() }
+    filters.append(button)
   }
-  element('proof-list').append(button)
+  list.replaceChildren()
+  for (const composition of compositions.filter(item => layoutFilter === '전체' || item.group === layoutFilter)) {
+    const button = document.createElement('button')
+    button.className = 'layout-card'
+    button.type = 'button'
+    button.setAttribute('aria-label', composition.name + ' 구도 선택')
+    button.setAttribute('aria-pressed', String(element('layout').value === composition.mode))
+    const art = document.createElement('canvas')
+    art.setAttribute('aria-hidden', 'true')
+    art.dataset.mode = composition.mode
+    const name = document.createElement('strong')
+    name.textContent = composition.name
+    const note = document.createElement('small')
+    note.textContent = composition.note
+    button.append(art, name, note)
+    button.onclick = () => {
+      element('layout').value = composition.mode
+      dialog.close()
+      commit()
+      revealCanvas()
+      element('open-layouts')?.focus({ preventScroll: true })
+    }
+    list.append(button)
+  }
+  if (!dialog.open) dialog.showModal()
+  const queue = [...list.querySelectorAll('canvas')]
+  const paintNext = () => {
+    if (run !== layoutPreviewRun || !dialog.open) return
+    const canvas = queue.shift()
+    if (!canvas) return
+    draw(canvas, 300, { mode: canvas.dataset.mode })
+    requestAnimationFrame(paintNext)
+  }
+  requestAnimationFrame(paintNext)
 }
-function updateProofNavigation() {
-  Array.from(element('proof-list').children).forEach((button, index) => button.classList.toggle('current', index === proofIndex))
-  element('proof-position').textContent = (proofIndex + 1) + ' / ' + compositions.length
-  element('prev-proof').disabled = proofIndex === 0
-  element('next-proof').disabled = proofIndex === compositions.length - 1
-}
-element('prev-proof').onclick = () => { proofIndex--; updateProofNavigation() }
-element('next-proof').onclick = () => { proofIndex++; updateProofNavigation() }
-element('back-proofs').onclick = () => {
-  hideLoupe()
-  view = 'proofs'
-  selectPhoto(undefined)
-  refresh()
-  element('proof-title').focus()
-}
+if (element('open-layouts')) element('open-layouts').onclick = openLayoutChooser
+if (element('back-proofs')) element('back-proofs').onclick = openLayoutChooser
+if (element('layout-dialog')) element('layout-dialog').addEventListener('close', () => { layoutPreviewRun++ })
 
 function selectPhoto(photo) {
   selectedPhoto = photo
@@ -1990,6 +1639,7 @@ function selectPhoto(photo) {
   element('crop-x').value = Math.round((photo.cropX ?? .5) * 100)
   element('crop-y').value = Math.round((photo.cropY ?? .5) * 100)
   element('uncrop').setAttribute('aria-pressed', String(Boolean(photo.whole)))
+  element('uncrop').textContent = photo.whole ? '칸에 꽉 채우기 (일부 잘림)' : '사진 전체 담기'
   const tile = previewTiles.find(item => item.photo === photo)
   if (tile) {
     const gap = Number(element('gap').value) * Math.min(preview.width,preview.height) / 1080
@@ -2326,156 +1976,325 @@ async function* scanDroppedFolder(directory, path = '') {
   }
 }
 
-const fileReadTimeout = 15000
-const decodeTimeout = 15000
-const loadConcurrency = 5
+// Import is a transaction: the current project stays intact until a new batch is ready.
+const fileReadTimeout = 90000
+const decodeTimeout = 45000
+let activeImport = null
+let importSequence = 0
+let importMode = 'replace'
+let exporting = false
+let exportSequence = 0
+let preparedExport = null
 
-function withTimeout(task, ms, label) {
-  const promise = Promise.resolve().then(() => task())
-  promise.catch(() => {})
-  let timer
-  const timeout = new Promise((resolve, reject) => {
-    timer = setTimeout(() => reject(new Error(label)), ms)
-  })
-  return Promise.race([promise, timeout]).finally(() => clearTimeout(timer))
+function importAbortError() {
+  return new DOMException('사진 불러오기를 취소했습니다.', 'AbortError')
 }
-
-async function addPhotos(files, folders = [], sample = false) {
-  if (loading) return
-  const replacingExample = exampleProject && !sample
-  const previousCount = photos.length
-  const firstImport = !previousCount || replacingExample
+function withTimeout(task, ms, label, signal) {
+  if (signal?.aborted) return Promise.reject(importAbortError())
+  let timer
+  let abort
+  const pending = Promise.resolve().then(task)
+  pending.catch(() => {})
+  const stop = new Promise((resolve, reject) => {
+    timer = setTimeout(() => reject(new Error(label)), ms)
+    abort = () => reject(importAbortError())
+    signal?.addEventListener('abort', abort, { once: true })
+  })
+  return Promise.race([pending, stop]).finally(() => {
+    clearTimeout(timer)
+    signal?.removeEventListener('abort', abort)
+  })
+}
+function assertImport(run) {
+  if (activeImport !== run || run.controller.signal.aborted) throw importAbortError()
+}
+function releasePhoto(photo) {
+  if (!photo) return
+  if (photo.url) URL.revokeObjectURL(photo.url)
+  if (photo.thumbURL && photo.thumbURL !== photo.url) URL.revokeObjectURL(photo.thumbURL)
+  if (photo.img) photo.img.src = ''
+}
+function setImportProgress(run, heading, detail, done, total) {
+  if (activeImport !== run) return
+  element('import-heading').textContent = heading
+  element('import-detail').textContent = detail
+  const meter = element('import-meter')
+  if (Number.isFinite(total) && total > 0) {
+    meter.max = total
+    meter.value = done
+    element('import-count').textContent = `${done.toLocaleString('ko-KR')} / ${total.toLocaleString('ko-KR')}장 확인${run.failed ? ` · ${run.failed}장 읽기 실패` : ''}`
+  } else {
+    meter.removeAttribute('value')
+    element('import-count').textContent = total === 0 ? '열 수 있는 사진을 찾는 중' : '준비 중 · 아직 진행률을 알 수 없습니다'
+  }
+}
+function beginImport(mode = 'replace', phase = 'loading') {
+  if (activeImport || exporting) return null
+  const run = { id: ++importSequence, mode, phase, controller: new AbortController(), started: Date.now(), loaded: [], failed: 0 }
+  activeImport = run
   loading = true
-  const buttons = ['add', 'open-folder', 'demo'].map(element).filter(Boolean)
-  buttons.forEach(button => button.disabled = true)
+  element('cancel-import').textContent = '불러오기 취소'
+  const elapsed = () => {
+    if (activeImport === run) element('import-elapsed').textContent = `${Math.floor((Date.now() - run.started) / 1000)}초 경과`
+  }
+  elapsed()
+  run.timer = setInterval(elapsed, 1000)
+  setImportProgress(run, phase === 'selecting' ? '사진 선택을 기다리고 있어요' : '사진을 준비하고 있어요',
+    phase === 'selecting' ? '사진이나 폴더를 선택해 주세요. iCloud 사진은 기기에 내려받는 시간이 필요할 수 있어요.' : '기존 작업은 새 사진이 준비될 때까지 그대로 유지합니다.')
+  if (!element('import-progress').open) element('import-progress').showModal()
   refresh()
-  let failed = 0
-  let added = 0
+  return run
+}
+function finishImport(run) {
+  clearInterval(run.timer)
+  if (run.input?.dataset.importPicker === String(run.id)) run.input.remove()
+  if (activeImport !== run) return
+  activeImport = null
+  loading = false
+  if (element('import-progress').open) element('import-progress').close()
+  refresh()
+}
+function cancelImport() {
+  const run = activeImport
+  if (!run) return
+  run.controller.abort()
+  run.loaded.forEach(releasePhoto)
+  run.loaded.length = 0
+  finishImport(run)
+  showStatus('불러오기를 취소했습니다. 기존 작업은 그대로입니다.')
+}
+element('cancel-import').onclick = cancelImport
+element('import-progress').addEventListener('cancel', event => { event.preventDefault(); cancelImport() })
+
+function resetProjectSettings() {
+  selectedPhoto = undefined
+  previewTiles = []
+  hideLoupe()
+  selectPhoto(undefined)
+  if (lastRemoved) releasePhoto(lastRemoved.photo)
+  lastRemoved = undefined
+  element('restore-photo').hidden = true
+  restore(history[0])
+  history.splice(1)
+  position = 0
+  updateHistory()
+}
+function clearProject() {
+  cancelImport()
+  photos.splice(0).forEach(releasePhoto)
+  exampleProject = false
+  projectName = ''
+  view = 'welcome'
+  resetProjectSettings()
+  showFolders([])
+  showPhotos()
+  if (element('import-result')) element('import-result').hidden = true
+  element('files').value = ''
+  element('directory').value = ''
+  refresh()
+  showStatus('사진을 모두 비웠습니다. 새로운 사진으로 시작하세요.')
+}
+function reportImportResult(text, attention = false) {
+  showStatus(text)
+  const result = element('import-result')
+  if (result) {
+    result.textContent = text
+    result.hidden = !attention
+  }
+}
+function imageSignature(file) {
+  return [file.webkitRelativePath || file.name, file.size, file.lastModified].join('\u0000')
+}
+async function addPhotos(files, folders = [], sample = false, options = {}) {
+  const run = options.run || beginImport(options.mode || 'replace')
+  if (!run) return
+  if (activeImport !== run || run.controller.signal.aborted) return
+  run.phase = 'loading'
+  const signal = run.controller.signal
+  let committed = false
   let incomplete = false
-  const entries = Array.from(files).filter(isImage).map(file => ({ read: () => file }))
-  let found = entries.length
-  let lastFoundReport = 0
-  const reportFound = force => {
-    const now = Date.now()
-    if (!force && found % 20 && now - lastFoundReport < 120) return
-    lastFoundReport = now
-    showStatus(`폴더에서 사진 목록을 찾는 중… (${found.toLocaleString('ko-KR')}장 발견)`)
-  }
-  if (folders.length) reportFound(true)
-  else showStatus('사진을 불러오는 중…')
-  for (const folder of folders) {
-    folder.counts = new Map()
-    try {
-      for await (const entry of folder.scan) {
-        entries.push({ ...entry, folder })
-        folder.counts.set(entry.path, (folder.counts.get(entry.path) || 0) + 1)
-        found++
-        reportFound(false)
-      }
-    } catch {
-      incomplete = true
-    }
-  }
-  if (folders.length) {
-    showFolders(folders)
-    for (const folder of folders) folder.counts.clear()
-  }
-  const total = entries.length
-  const loaded = new Array(total)
-  let next = 0
+  let duplicates = 0
+  let total = 0
   let done = 0
-  const progress = () => {
-    showStatus(`사진을 불러오는 중… (${done.toLocaleString('ko-KR')} / ${total.toLocaleString('ko-KR')}장${failed ? `, ${failed.toLocaleString('ko-KR')}장 건너뜀` : ''})`)
-  }
-  if (total) progress()
-  const loadEntry = async index => {
-    const { read, path, folder } = entries[index]
-    let source
-    try {
-      const file = await withTimeout(read, fileReadTimeout, 'File read timed out')
-      if (!isImage(file)) return
-      source = URL.createObjectURL(file)
-      const img = new Image()
-      img.src = source
-      await withTimeout(() => img.decode(), decodeTimeout, 'Image decode timed out')
-      const exifDate = await readExifDate(file)
-      const scale = Math.min(1, 2560 / Math.max(img.naturalWidth, img.naturalHeight))
-      const resized = document.createElement('canvas')
-      resized.width = Math.max(1, Math.round(img.naturalWidth * scale))
-      resized.height = Math.max(1, Math.round(img.naturalHeight * scale))
-      resized.getContext('2d').drawImage(img, 0, 0, resized.width, resized.height)
-      const blob = await withTimeout(() => new Promise(resolve => resized.toBlob(resolve, 'image/webp', .92)), decodeTimeout, 'Image encoding timed out')
-      if (!blob) throw new Error('Image encoding failed')
-      const url = URL.createObjectURL(blob)
-      const decoded = new Image()
-      decoded.src = url
+  const entries = []
+  const known = new Set(run.mode === 'append' ? photos.map(photo => imageSignature(photo.file)) : [])
+  try {
+    setImportProgress(run, '사진 목록을 확인하고 있어요', '클라우드 파일을 기다리는 동안에는 진행률 대신 경과 시간을 보여 드립니다.')
+    for (const file of Array.from(files || []).filter(isImage)) entries.push({ read: () => file, knownFile: file })
+    for (const folder of folders) {
+      folder.counts = new Map()
+      const scan = folder.scan[Symbol.asyncIterator]?.() || folder.scan[Symbol.iterator]()
       try {
-        await withTimeout(() => decoded.decode(), decodeTimeout, 'Image decode timed out')
-        loaded[index] = { file, img: decoded, url, exifDate }
-        added++
+        while (true) {
+          const step = await withTimeout(() => scan.next(), fileReadTimeout, '폴더 목록을 읽는 시간이 너무 오래 걸립니다.', signal)
+          assertImport(run)
+          if (step.done) break
+          entries.push({ ...step.value, folder })
+          setImportProgress(run, '폴더에서 사진을 찾고 있어요', `${entries.length.toLocaleString('ko-KR')}장을 찾았습니다. 하위 폴더도 확인하고 있어요.`)
+          if (entries.length % 25 === 0) await new Promise(resolve => setTimeout(resolve, 0))
+        }
+      } catch (error) {
+        if (error.name === 'AbortError') throw error
+        incomplete = true
+      }
+    }
+    assertImport(run)
+    total = entries.length
+    run.loaded = new Array(total)
+    const smallDevice = window.matchMedia('(max-width: 768px)').matches || (navigator.deviceMemory && navigator.deviceMemory <= 4)
+    const concurrency = smallDevice ? 2 : 3
+    // Budget decoded pixels across the whole project; originals remain File objects for future use.
+    const finalCount = total + (run.mode === 'append' ? photos.length : 0)
+    const edge = Math.max(256, Math.min(2560, Math.floor(Math.sqrt((smallDevice ? 32 : 64) * 1024 * 1024 / Math.max(1, finalCount)))))
+    const progress = detail => setImportProgress(run, '사진을 불러오고 있어요', detail || '사진을 읽고 미리보기용으로 준비합니다. 클라우드 파일은 시간이 더 걸릴 수 있어요.', done, total)
+    progress()
+    let next = 0
+    const loadEntry = async index => {
+      const { read, path = '', folder } = entries[index]
+      let source
+      let image
+      let resized
+      let url
+      let decoded
+      try {
+        const file = await withTimeout(read, fileReadTimeout, '파일을 읽는 시간이 너무 오래 걸립니다.', signal)
+        assertImport(run)
+        if (!isImage(file)) throw new Error('지원하지 않는 파일')
+        const signature = imageSignature(file)
+        if (known.has(signature)) { duplicates++; return }
+        known.add(signature)
+        source = URL.createObjectURL(file)
+        image = new Image()
+        image.src = source
+        await withTimeout(() => image.decode(), decodeTimeout, '사진을 해석하는 시간이 너무 오래 걸립니다.', signal)
+        assertImport(run)
+        if (!image.naturalWidth || !image.naturalHeight) throw new Error('사진 크기를 읽지 못했습니다.')
+        const scale = Math.min(1, edge / Math.max(image.naturalWidth, image.naturalHeight))
+        resized = document.createElement('canvas')
+        resized.width = Math.max(1, Math.round(image.naturalWidth * scale))
+        resized.height = Math.max(1, Math.round(image.naturalHeight * scale))
+        resized.getContext('2d').drawImage(image, 0, 0, resized.width, resized.height)
+        const blob = await withTimeout(() => new Promise(resolve => resized.toBlob(resolve, 'image/webp', .92)), decodeTimeout, '미리보기 생성 시간이 너무 오래 걸립니다.', signal)
+        assertImport(run)
+        if (!blob) throw new Error('미리보기를 만들지 못했습니다.')
+        image.src = ''
+        URL.revokeObjectURL(source)
+        source = null
+        resized.width = resized.height = 1
+        url = URL.createObjectURL(blob)
+        decoded = new Image()
+        decoded.src = url
+        await withTimeout(() => decoded.decode(), decodeTimeout, '미리보기를 읽지 못했습니다.', signal)
+        assertImport(run)
+        let exifDate = null
+        try { exifDate = await withTimeout(() => readExifDate(file), 3000, '촬영일을 읽지 못했습니다.', signal) }
+        catch (error) { if (error.name === 'AbortError') throw error }
+        assertImport(run)
+        run.loaded[index] = { file, img: decoded, url, exifDate, whole: true }
+        url = null
+        decoded = null
         if (folder) folder.counts.set(path, (folder.counts.get(path) || 0) + 1)
       } catch (error) {
-        URL.revokeObjectURL(url)
-        throw error
+        if (error.name === 'AbortError') throw error
+        run.failed++
+      } finally {
+        if (source) URL.revokeObjectURL(source)
+        if (url) URL.revokeObjectURL(url)
+        if (image) image.src = ''
+        if (decoded) decoded.src = ''
+        if (resized) resized.width = resized.height = 1
+        done++
+        progress()
       }
-    } catch {
-      failed++
-    } finally {
-      if (source) URL.revokeObjectURL(source)
-      done++
-      progress()
     }
+    await Promise.all(Array.from({ length: Math.min(concurrency, total) }, async () => {
+      while (next < total) { assertImport(run); await loadEntry(next++); await new Promise(resolve => setTimeout(resolve, 0)) }
+    }))
+    assertImport(run)
+    const ready = run.loaded.filter(Boolean)
+    if (!ready.length) {
+      reportImportResult(duplicates && !run.failed ? `선택한 사진 ${duplicates}장이 이미 들어 있어 추가하지 않았습니다.` : '사진을 불러오지 못했습니다. 기기에 다운로드된 사진인지, 지원되는 이미지인지 확인한 뒤 다시 선택해 주세요. 기존 작업은 그대로입니다.', true)
+      return
+    }
+    if (run.mode !== 'append') {
+      photos.splice(0).forEach(releasePhoto)
+      resetProjectSettings()
+      exampleProject = sample
+      projectName = folders[0]?.name || (sample ? '예시 콜라주' : '나의 콜라주')
+    }
+    photos.push(...ready)
+    committed = true
+    run.loaded = []
+    selectedPhoto = undefined
+    showPhotos()
+    if (folders.length) showFolders(folders)
+    else if (run.mode !== 'append') showFolders([])
+    finishImport(run)
+    enterEditor()
+    reportImportResult([
+      `${ready.length.toLocaleString('ko-KR')}장을 ${run.mode === 'append' ? '추가했습니다' : '불러왔습니다'}. 현재 사진 ${photos.length.toLocaleString('ko-KR')}장.`,
+      run.failed ? `${run.failed}장은 읽지 못했습니다. iCloud 사진을 기기에 다운로드한 뒤 다시 시도해 주세요.` : '',
+      duplicates ? `중복 ${duplicates}장은 제외했습니다.` : '',
+      incomplete ? '일부 하위 폴더를 읽지 못했습니다.' : ''
+    ].filter(Boolean).join(' '), Boolean(run.failed || incomplete || duplicates))
+  } catch (error) {
+    if (error.name !== 'AbortError') reportImportResult('불러오는 중 문제가 생겼습니다. 기존 작업은 그대로입니다. 사진을 다시 선택해 주세요.', true)
+  } finally {
+    if (!committed) run.loaded.forEach(releasePhoto)
+    run.loaded.length = 0
+    finishImport(run)
   }
-  const workers = Array.from({ length: Math.min(loadConcurrency, total) }, async () => {
-    while (next < total) await loadEntry(next++)
-  })
-  await Promise.all(workers)
-  for (const photo of loaded) if (photo) photos.push(photo)
-  loading = false
-  buttons.forEach(button => button.disabled = false)
-  const result = added ? `사진 ${added.toLocaleString('ko-KR')}장을 불러왔습니다.` : '열 수 있는 사진을 찾지 못했습니다.'
-  showStatus([
-    result,
-    failed ? `열 수 없는 이미지 ${failed.toLocaleString('ko-KR')}개를 건너뛰었습니다.` : '',
-    incomplete ? '일부 폴더를 읽지 못했습니다.' : ''
-  ].filter(Boolean).join(' '))
-  if (folders.length) showFolders(folders)
-  if (added && firstImport) {
-    if (replacingExample) {
-      const examples = photos.splice(0, previousCount)
-      examples.forEach(photo => URL.revokeObjectURL(photo.url))
-      restore(history[0])
-      history.splice(1)
-      position = 0
-      updateHistory()
-      if (!folders.length) showFolders([])
-    }
-    if (lastRemoved) {
-      URL.revokeObjectURL(lastRemoved.photo.url)
-      lastRemoved = undefined
-      element('restore-photo').hidden = true
-    }
-    proofIndex = 0
-    exampleProject = sample
-    projectName = folders[0]?.name || '나의 콜라주'
-    view = added === 1 ? 'editor' : 'proofs'
-  }
-  if (added && view === 'welcome') view = photos.length === 1 ? 'editor' : 'proofs'
-  showPhotos()
-  refresh()
-  if (added && firstImport) element(view === 'proofs' ? 'proof-title' : 'editor-title').focus()
 }
 
-element('add').onclick = () => element('files').click()
 const folderDialog = element('folder-dialog')
 const directoryInput = element('directory')
-element('open-folder').onclick = () => folderDialog.showModal()
-element('choose-folder').onclick = () => {
-  if ('webkitdirectory' in directoryInput) directoryInput.click()
-  else { folderDialog.close(); element('files').click() }
+function openImport(mode = 'replace') {
+  if (loading || exporting) return
+  importMode = mode === 'append' ? 'append' : 'replace'
+  const note = element('import-mode-label')
+  if (note) note.textContent = importMode === 'append' ? '현재 작품에 사진을 더합니다.' : photos.length ? '새 사진으로 바꿉니다. 새 사진을 다 읽을 때까지 현재 작업은 유지됩니다.' : '사진 보관함에서 고르거나 폴더를 통째로 열 수 있어요.'
+  if (!folderDialog.open) folderDialog.showModal()
 }
+element('add').onclick = () => openImport('append')
+element('open-folder').onclick = () => openImport('replace')
+function chooseImportSource(input) {
+  folderDialog.close()
+  input.value = ''
+  const run = beginImport(importMode, 'selecting')
+  if (!run) return
+  // A fresh input gives every native picker its own identity. Late change events
+  // from a cancelled iCloud selection cannot be mistaken for the next selection.
+  const picker = input.cloneNode(false)
+  picker.removeAttribute('id')
+  picker.dataset.importPicker = String(run.id)
+  picker.onchange = input.onchange
+  picker.addEventListener('cancel', () => { if (activeImport === run) cancelImport() })
+  document.body.append(picker)
+  run.input = picker
+  try { picker.click() }
+  catch { cancelImport(); showStatus('사진 선택창을 열지 못했습니다. 다시 눌러 주세요.') }
+}
+element('choose-photos').onclick = () => chooseImportSource(element('files'))
+element('choose-folder').onclick = () => {
+  if ('webkitdirectory' in directoryInput) chooseImportSource(directoryInput)
+  else {
+    showStatus('이 브라우저에서는 폴더 대신 사진을 여러 장 선택해 주세요.')
+    chooseImportSource(element('files'))
+  }
+}
+for (const input of [element('files'), directoryInput]) input.addEventListener('cancel', () => {
+  if (activeImport?.phase === 'selecting' && activeImport.input === input) cancelImport()
+})
+window.addEventListener('focus', () => {
+  setTimeout(() => {
+    const run = activeImport
+    if (run?.phase === 'selecting') setImportProgress(run, '기기에서 사진을 준비하고 있어요', '사진 선택이 끝나면 자동으로 불러옵니다. iCloud 다운로드 진행률은 브라우저에서 알 수 없어요. 기다리거나 불러오기를 취소할 수 있습니다.')
+  }, 300)
+})
+
 const sampleFiles = Array.from({length: 20}, (_, index) => String(index + 1).padStart(2, '0') + '.jpg')
 async function loadSamples() {
+  if (photos.length) { enterEditor(); return }
   const scan = sampleFiles.map(name => ({
     path: '',
     read: async () => {
@@ -2488,35 +2307,33 @@ async function loadSamples() {
 }
 window.picollaStartWithLayout = async ({ mode, shape, letter } = {}) => {
   if (loading || !mode) return
-  await loadSamples()
+  if (!photos.length) await loadSamples()
   if (!photos.length) return
   element('layout').value = mode
   if (mode === 'shape') {
     element('shape').value = shape || 'heart'
     if (letter) element('letter').value = letter
     element('title').value = ''
-  } else {
-    element('title').value = compositionTitle({ mode })
-  }
+  } else element('title').value = compositionTitle({ mode })
   enterEditor()
   commit()
 }
-element('demo').onclick = async () => {
-  if (loading) return
-  await loadSamples()
-}
-function reviewFolder(name, entries) {
+element('demo').onclick = () => { if (!loading) loadSamples() }
+function reviewFolder(name, entries, run) {
+  assertImport(run)
+  run.phase = 'review'
   const review = element('folder-review')
+  if (element('import-progress').open) element('import-progress').close()
   const nested = entries.filter(entry => entry.path).length
   const direct = entries.length - nested
   const include = element('include-nested')
   include.checked = nested > 0
   include.disabled = !nested
   element('review-name').textContent = name
-  element('review-counts').textContent = `사진 ${direct}장` + (nested ? ` · 하위 ${nested}장` : '')
+  element('review-counts').textContent = `이 폴더 ${direct}장` + (nested ? ` · 하위 폴더 ${nested}장` : '')
   const update = () => {
     const n = direct + (include.checked ? nested : 0)
-    element('confirm-folder').textContent = `${n}장으로 시작`
+    element('confirm-folder').textContent = `총 ${n}장 ${run.mode === 'append' ? '추가' : '불러오기'}`
     element('confirm-folder').disabled = !n
   }
   include.onchange = update
@@ -2524,69 +2341,222 @@ function reviewFolder(name, entries) {
   review.returnValue = ''
   review.onclose = () => {
     review.onclose = null
-    if (review.returnValue !== 'import') return
+    if (activeImport !== run) return
+    if (review.returnValue !== 'import') { cancelImport(); return }
     const scan = include.checked ? entries : entries.filter(entry => !entry.path)
-    addPhotos([], [{name, scan}])
+    if (!element('import-progress').open) element('import-progress').showModal()
+    addPhotos([], [{name, scan}], false, {run})
   }
   review.showModal()
 }
-directoryInput.onchange = () => {
-  const selected = Array.from(directoryInput.files)
-  directoryInput.value = ''
-  if (!selected.length) return
-  folderDialog.close()
-  const name = selected[0].webkitRelativePath.split('/')[0]
-  const scan = selected.filter(isImage).map(file => ({
-    path: file.webkitRelativePath.split('/').slice(1, -1).join('/'),
-    read: () => file
-  }))
-  reviewFolder(name, scan)
-}
-
-element('files').onchange = event => {
-  const files = Array.from(event.target.files)
+directoryInput.onchange = event => {
+  const selected = Array.from(event.target.files || [])
   event.target.value = ''
-  addPhotos(files)
+  const run = activeImport?.input === event.target && activeImport.phase === 'selecting' ? activeImport : null
+  if (!run) return // A cancelled picker must never add files to a later project.
+  if (!selected.length) { cancelImport(); return }
+  const name = selected[0].webkitRelativePath.split('/')[0] || '선택한 폴더'
+  const scan = selected.filter(isImage).map(file => ({ path: file.webkitRelativePath.split('/').slice(1, -1).join('/'), read: () => file }))
+  reviewFolder(name, scan, run)
+}
+element('files').onchange = event => {
+  const files = Array.from(event.target.files || [])
+  event.target.value = ''
+  const run = activeImport?.input === event.target && activeImport.phase === 'selecting' ? activeImport : null
+  if (!run) return
+  if (!files.length) { cancelImport(); return }
+  addPhotos(files, [], false, {run})
+}
+element('new-project').onclick = () => {
+  if (loading || exporting) return
+  element('reset-project-dialog').showModal()
+}
+element('confirm-reset-project').onclick = () => {
+  element('reset-project-dialog').close()
+  clearProject()
+  ;(element('start-photos') || element('open-folder')).focus()
 }
 const stage = element('stage')
-document.ondragover = event => { event.preventDefault(); stage.classList.add('drag') }
+document.ondragover = event => { event.preventDefault(); if (!loading) stage.classList.add('drag') }
 stage.ondragleave = () => stage.classList.remove('drag')
 document.ondrop = event => {
-  if (folderDialog.open) folderDialog.close()
   event.preventDefault()
   stage.classList.remove('drag')
+  if (loading || exporting) return
+  if (folderDialog.open) folderDialog.close()
   const files = []
   const folders = []
   for (const item of event.dataTransfer.items || []) {
     if (item.kind !== 'file') continue
     const entry = item.webkitGetAsEntry?.()
-    if (entry?.isDirectory) {
-      folders.push({ name: entry.name, scan: scanDroppedFolder(entry) })
-    } else {
-      const file = item.getAsFile()
-      if (file) files.push(file)
-    }
+    if (entry?.isDirectory) folders.push({ name: entry.name, scan: scanDroppedFolder(entry) })
+    else { const file = item.getAsFile(); if (file) files.push(file) }
   }
   addPhotos(files.length || folders.length ? files : event.dataTransfer.files, folders)
 }
-element('save').onclick = () => {
-  const output = document.createElement('canvas')
-  draw(output, Infinity)
-  const format = element('format').value
-  output.toBlob(blob => {
-    if (!blob) {
-      showStatus('저장에 실패했습니다. 출력 크기를 줄여 다시 시도해 주세요.')
-      return
+
+function releaseExport() {
+  const previous = preparedExport
+  preparedExport = null
+  element('export-preview').removeAttribute('src')
+  if (previous) setTimeout(() => URL.revokeObjectURL(previous.url), 60000)
+}
+element('export-dialog').addEventListener('close', releaseExport)
+element('share-export').onclick = async () => {
+  const prepared = preparedExport
+  if (!prepared) return
+  try {
+    await navigator.share({ files: [prepared.file], title: 'PICOLLA' })
+    element('export-note').textContent = '공유 메뉴에서 선택한 곳으로 보냈습니다.'
+  } catch (error) {
+    if (error.name !== 'AbortError') element('export-note').textContent = '공유를 열지 못했습니다. 이미지 다운로드를 이용해 주세요.'
+  }
+}
+function exportResolutionRequests(tiles, outputWidth, outputHeight, previewWidth, previewHeight) {
+  const requests = new Map()
+  const scaleX = outputWidth / Math.max(1, previewWidth)
+  const scaleY = outputHeight / Math.max(1, previewHeight)
+  for (const tile of tiles) {
+    const photo = tile.photo
+    if (!photo?.img?.width || !photo.img.height || !(tile.w > 0 && tile.h > 0)) continue
+    const scale = (photo.whole ? Math.min : Math.max)(tile.w * scaleX / photo.img.width, tile.h * scaleY / photo.img.height)
+    if (scale <= 1.05) continue
+    const previous = requests.get(photo)
+    if (!previous || scale > previous.scale) requests.set(photo, { photo, scale,
+      width: Math.ceil(photo.img.width * scale), height: Math.ceil(photo.img.height * scale) })
+  }
+  return [...requests.values()]
+}
+function releaseExportImages(upgrades) {
+  for (const upgrade of upgrades) {
+    upgrade.img.src = ''
+    URL.revokeObjectURL(upgrade.url)
+  }
+}
+async function prepareExportImages(requests, report) {
+  const upgrades = []
+  let pixels = 0
+  const smallDevice = window.matchMedia('(max-width: 768px)').matches || (navigator.deviceMemory && navigator.deviceMemory <= 4)
+  const pixelBudget = (smallDevice ? 32 : 64) * 1024 * 1024
+  try {
+    for (let index = 0; index < requests.length; index++) {
+      const request = requests[index]
+      report(index, requests.length)
+      let sourceURL
+      let sourceImage
+      let resized
+      let url
+      let decoded
+      try {
+        sourceURL = URL.createObjectURL(request.photo.file)
+        sourceImage = new Image()
+        sourceImage.src = sourceURL
+        await withTimeout(() => sourceImage.decode(), decodeTimeout, '원본 사진을 다시 읽지 못했습니다.')
+        if (!sourceImage.naturalWidth || !sourceImage.naturalHeight) throw new Error('원본 사진 크기를 읽지 못했습니다.')
+        const scale = Math.min(1, Math.max(request.width / sourceImage.naturalWidth, request.height / sourceImage.naturalHeight))
+        const width = Math.max(1, Math.round(sourceImage.naturalWidth * scale))
+        const height = Math.max(1, Math.round(sourceImage.naturalHeight * scale))
+        pixels += width * height
+        if (pixels > pixelBudget) throw new Error('선택한 출력 크기의 원본 사진이 기기 메모리 한도를 넘습니다.')
+        resized = document.createElement('canvas')
+        resized.width = width
+        resized.height = height
+        resized.getContext('2d').drawImage(sourceImage, 0, 0, width, height)
+        const blob = await withTimeout(() => new Promise(resolve => resized.toBlob(resolve, 'image/png')), decodeTimeout, '원본 사진 준비 시간이 너무 오래 걸립니다.')
+        if (!blob) throw new Error('원본 사진을 준비하지 못했습니다.')
+        sourceImage.src = ''
+        URL.revokeObjectURL(sourceURL)
+        sourceURL = null
+        resized.width = resized.height = 1
+        url = URL.createObjectURL(blob)
+        decoded = new Image()
+        decoded.src = url
+        await withTimeout(() => decoded.decode(), decodeTimeout, '저장용 사진을 읽지 못했습니다.')
+        upgrades.push({photo: request.photo, img: decoded, url})
+        decoded = null
+        url = null
+      } finally {
+        if (sourceURL) URL.revokeObjectURL(sourceURL)
+        if (url) URL.revokeObjectURL(url)
+        if (sourceImage) sourceImage.src = ''
+        if (decoded) decoded.src = ''
+        if (resized) resized.width = resized.height = 1
+      }
+      report(index + 1, requests.length)
+      await new Promise(resolve => setTimeout(resolve, 0))
     }
-    const link = document.createElement('a')
+    return upgrades
+  } catch (error) {
+    releaseExportImages(upgrades)
+    throw error
+  }
+}
+
+element('save').onclick = async () => {
+  if (!photos.length || loading || exporting) return
+  exporting = true
+  const run = ++exportSequence
+  const output = document.createElement('canvas')
+  const button = element('save')
+  const status = element('save-status')
+  const [outputWidth, outputHeight] = element('size').value.split(',').map(Number)
+  const requests = exportResolutionRequests(previewTiles.map(tile => ({...tile})), outputWidth, outputHeight, preview.width, preview.height)
+  const frozen = [document.querySelector('.desk'), element('library')].filter(Boolean).map(node => ({node, inert: node.inert}))
+  const disabled = ['open-layouts', 'format', 'home'].map(element).filter(Boolean).map(node => ({node, disabled: node.disabled}))
+  frozen.forEach(({node}) => { node.inert = true })
+  disabled.forEach(({node}) => { node.disabled = true })
+  let upgrades = []
+  button.disabled = true
+  status.textContent = '저장할 이미지를 만들고 있어요…'
+  try {
+    await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))
+    upgrades = await prepareExportImages(requests, (done, total) => {
+      status.textContent = `선명하게 저장할 원본 사진을 준비하고 있어요… ${done} / ${total}장`
+    })
+    status.textContent = '저장할 이미지를 만들고 있어요…'
+    await new Promise(resolve => requestAnimationFrame(resolve))
+    // Only the synchronous render sees high-resolution images. The live project
+    // and its existing preview URLs remain intact, even if rendering throws.
+    const originals = upgrades.map(({photo}) => ({photo, img: photo.img}))
+    try {
+      upgrades.forEach(({photo, img}) => { photo.img = img })
+      draw(output, Infinity)
+    } finally {
+      originals.forEach(({photo, img}) => { photo.img = img })
+    }
+    const format = element('format').value
+    const blob = await withTimeout(() => new Promise(resolve => output.toBlob(resolve, 'image/' + format, .94)), 90000, '이미지 저장 시간이 너무 오래 걸립니다.')
+    if (run !== exportSequence) return
+    if (!blob) throw new Error('이미지를 만들지 못했습니다.')
+    releaseExport()
+    const file = new File([blob], 'PICOLLA.' + (format === 'jpeg' ? 'jpg' : 'png'), { type: blob.type })
     const url = URL.createObjectURL(blob)
+    preparedExport = {file, url}
+    const link = element('download-export')
     link.href = url
-    link.download = 'PICOLLA.' + (format === 'jpeg' ? 'jpg' : 'png')
-    document.body.append(link)
-    link.click()
-    link.remove()
-    setTimeout(() => URL.revokeObjectURL(url), 60000)
-  }, 'image/' + format, .94)
+    link.download = file.name
+    const image = element('export-preview')
+    image.src = url
+    image.hidden = false
+    const share = element('share-export')
+    share.hidden = true
+    try { share.hidden = !(navigator.share && navigator.canShare && navigator.canShare({ files: [file] })) } catch {}
+    element('export-note').textContent = share.hidden
+      ? '이미지 다운로드를 눌러 저장하세요. 사진이 새 화면에 열리면 이미지를 길게 눌러 저장할 수 있어요.'
+      : '사진 앱에 담으려면 공유 메뉴에서 ‘이미지 저장’을 선택하세요. 파일로 내려받을 수도 있어요.'
+    status.textContent = '이미지가 준비됐습니다. 저장 방법을 선택하세요.'
+    element('export-dialog').showModal()
+  } catch {
+    status.textContent = '원본 사진 또는 저장 이미지를 준비하지 못했습니다. 기존 작업은 그대로입니다. 출력 크기를 줄이거나 원본 사진을 기기에 다운로드한 뒤 다시 저장해 주세요.'
+  } finally {
+    releaseExportImages(upgrades)
+    output.width = output.height = 1
+    frozen.forEach(({node, inert}) => { node.inert = inert })
+    disabled.forEach(({node, disabled}) => { node.disabled = disabled })
+    exporting = false
+    button.disabled = !photos.length || loading
+    refresh()
+  }
 }
 
 const tileGroups = new Map()
@@ -2620,12 +2590,17 @@ function syncTiles() {
     buttons.forEach((button, index) => button.setAttribute('aria-pressed', index === element(id).selectedIndex))
   }
   for (const [value, button] of swatches) {
-    button.setAttribute('aria-pressed', value === (backgroundMode === 'transparent' ? 'transparent' : element('color').value))
+    button.setAttribute('aria-pressed', String(backgroundMode === 'transparent' ? value === 'transparent' : backgroundMode === 'color' && value === element('color').value))
   }
   const current = element('color').value
   element('custom-dot').style.background = current
   element('custom-swatch').setAttribute('aria-pressed', String(backgroundMode === 'color' && !swatches.has(current)))
 
+}
+
+if (element('backdrop')) element('backdrop').onchange = () => {
+  backgroundMode = element('backdrop').value
+  commit()
 }
 
 const settings = ['layout', 'size', 'shape', 'letter', 'title', 'subtitle', 'title-placement', 'filter', 'color', 'date', 'gap', 'shadow', 'sort', 'format']

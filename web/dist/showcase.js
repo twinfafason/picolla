@@ -4,24 +4,6 @@
   const $ = id => document.getElementById(id)
   const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)')
 
-  /* ── 스크롤 등장 ── */
-  const revealables = Array.from(document.querySelectorAll('[data-reveal]'))
-  if (revealables.length) {
-    if (reduceMotion.matches || !('IntersectionObserver' in window)) {
-      revealables.forEach(node => node.classList.add('in'))
-    } else {
-      document.documentElement.classList.add('has-reveal')
-      const watcher = new IntersectionObserver((entries) => {
-        for (const entry of entries) {
-          if (!entry.isIntersecting) continue
-          entry.target.classList.add('in')
-          watcher.unobserve(entry.target)
-        }
-      }, { rootMargin: '0px 0px -12% 0px', threshold: 0.08 })
-      revealables.forEach(node => watcher.observe(node))
-    }
-  }
-
   /* ── 예시 사진으로 구도 시작 ── */
   const startWith = (button) => {
     const start = window.picollaStartWithLayout
@@ -34,7 +16,7 @@
   document.querySelectorAll('[data-layout]').forEach(button => {
     button.addEventListener('click', () => startWith(button))
   })
-  /* ── 첫 화면: 히어로 주 버튼은 작품 구경으로 ── */
+  /* ── 실제 작품 둘러보기 ── */
   const browse = $('browse')
   const uses = $('uses')
   if (browse && uses) {
@@ -51,7 +33,7 @@
   })
   document.querySelectorAll('[data-pick-photos]').forEach(button => {
     button.addEventListener('click', () => {
-      const picker = $('add')
+      const picker = $('open-folder')
       if (picker) picker.click()
     })
   })
@@ -59,6 +41,7 @@
   /* ── 자랑 갤러리 ── */
   const grid = $('gallery-grid')
   const empty = $('gallery-empty')
+  const retry = $('gallery-retry')
 
   function showEmpty(text) {
     if (!empty) return
@@ -70,7 +53,7 @@
     if (!grid) return
     grid.textContent = ''
     if (!works.length) {
-      showEmpty('아직 걸린 작품이 없습니다. 첫 번째로 걸어 보세요.')
+      showEmpty('아직 첫 작품을 기다리고 있어요. 멋진 결과도, 소박한 기록도 환영합니다.')
       return
     }
     if (empty) empty.hidden = true
@@ -104,15 +87,20 @@
 
   async function loadWorks() {
     if (!grid) return
+    if (retry) retry.hidden = true
+    showEmpty('작품을 불러오는 중입니다…')
     try {
       const response = await fetch('/api/works', { headers: { accept: 'application/json' } })
       if (!response.ok) throw new Error(String(response.status))
       const works = await response.json()
-      renderWorks(Array.isArray(works) ? works : [])
+      if (!Array.isArray(works)) throw new Error('Invalid gallery response')
+      renderWorks(works)
     } catch {
-      showEmpty('아직 걸린 작품이 없습니다. 첫 번째로 걸어 보세요.')
+      showEmpty('갤러리를 불러오지 못했어요. 잠시 후 다시 시도해 주세요.')
+      if (retry) retry.hidden = false
     }
   }
+  if (retry) retry.addEventListener('click', loadWorks)
 
   /* ── 박수와 한마디 ── */
   const clap = $('clap')
@@ -262,7 +250,7 @@
       if (!file) {
         if (sharePreview) sharePreview.hidden = true
         if (sharePick) sharePick.classList.remove('has-file')
-        if (shareLabel) shareLabel.textContent = '사진 고르기'
+        if (shareLabel) shareLabel.textContent = '저장한 완성작 고르기'
         return
       }
       previewUrl = URL.createObjectURL(file)
@@ -271,7 +259,7 @@
         sharePreview.hidden = false
       }
       if (sharePick) sharePick.classList.add('has-file')
-      if (shareLabel) shareLabel.textContent = '다른 사진 고르기'
+      if (shareLabel) shareLabel.textContent = '다른 완성작 고르기'
     })
   }
 
@@ -280,11 +268,11 @@
       event.preventDefault()
       const file = shareFile?.files && shareFile.files[0]
       if (!file) {
-        if (shareStatus) shareStatus.textContent = '사진을 먼저 골라 주세요.'
+        if (shareStatus) shareStatus.textContent = '저장한 완성작을 먼저 골라 주세요.'
         return
       }
       if (shareSubmit) shareSubmit.disabled = true
-      if (shareStatus) shareStatus.textContent = '올리는 중'
+      if (shareStatus) shareStatus.textContent = '완성작을 준비하고 있어요…'
       try {
         const prepared = await reencode(file)
         const body = new FormData()
@@ -293,14 +281,15 @@
         body.append('maker', ($('share-maker')?.value || '').trim())
         body.append('note', ($('share-note')?.value || '').trim())
         body.append('consent', $('share-consent')?.checked ? '1' : '')
+        if (shareStatus) shareStatus.textContent = '완성작을 보내는 중입니다…'
         const response = await fetch('/api/works', { method: 'POST', body })
         const data = await response.json().catch(() => ({}))
         if (!response.ok) throw new Error(data.message || '올리지 못했습니다. 잠시 뒤 다시 해보세요.')
-        if (shareStatus) shareStatus.textContent = '올렸습니다. 확인 후 갤러리에 걸립니다.'
+        if (shareStatus) shareStatus.textContent = '완성작을 받았습니다. 운영자가 확인한 뒤 갤러리에 공개합니다.'
         shareForm.reset()
         if (sharePreview) sharePreview.hidden = true
         if (sharePick) sharePick.classList.remove('has-file')
-        if (shareLabel) shareLabel.textContent = '사진 고르기'
+        if (shareLabel) shareLabel.textContent = '저장한 완성작 고르기'
         if (previewUrl) { URL.revokeObjectURL(previewUrl); previewUrl = '' }
       } catch (error) {
         if (shareStatus) shareStatus.textContent = error.message || '올리지 못했습니다. 잠시 뒤 다시 해보세요.'
