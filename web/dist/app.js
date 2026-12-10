@@ -473,28 +473,69 @@ function wrapLines(ctx, text, maxWidth, maxLines) {
   return lines
 }
 
-function paintSlip(ctx, w, h, title, subtitle, color) {
+function paintSlip(ctx, w, h, title, subtitle, placement, color) {
   if (!title && !subtitle) return
   const unit = Math.min(w, h)
-  const shade = ctx.createLinearGradient(0, h - unit * .12, 0, h)
-  shade.addColorStop(0, 'rgba(8,7,6,0)')
-  shade.addColorStop(1, 'rgba(8,7,6,.66)')
   ctx.save()
-  ctx.fillStyle = shade
-  ctx.fillRect(0, h - unit * .12, w, unit * .12)
   ctx.textAlign = 'center'
   ctx.textBaseline = 'alphabetic'
-  if (title) {
-    ctx.fillStyle = color || '#F6F0E4'
-    ctx.font = `500 ${Math.round(unit * .028)}px ${serifStack}`
-    ctx.fillText(title, w / 2, h - unit * .05 - (subtitle ? unit * .026 : 0), w * .86)
-  }
-  if (subtitle) {
-    ctx.fillStyle = 'rgba(242,236,225,.72)'
-    ctx.font = `500 ${Math.round(unit * .015)}px ${serifStack}`
-    if ('letterSpacing' in ctx) ctx.letterSpacing = (unit * .0045).toFixed(2) + 'px'
-    ctx.fillText(subtitle, w / 2, h - unit * .026, w * .8)
-    if ('letterSpacing' in ctx) ctx.letterSpacing = '0px'
+  if (placement === 'top') {
+    const shade = ctx.createLinearGradient(0, 0, 0, unit * .12)
+    shade.addColorStop(0, 'rgba(8,7,6,.66)')
+    shade.addColorStop(1, 'rgba(8,7,6,0)')
+    ctx.fillStyle = shade
+    ctx.fillRect(0, 0, w, unit * .12)
+    if (title) {
+      ctx.fillStyle = color || '#F6F0E4'
+      ctx.font = `500 ${Math.round(unit * .028)}px ${serifStack}`
+      ctx.fillText(title, w / 2, unit * .078, w * .86)
+    }
+    if (subtitle) {
+      ctx.fillStyle = 'rgba(242,236,225,.72)'
+      ctx.font = `500 ${Math.round(unit * .015)}px ${serifStack}`
+      if ('letterSpacing' in ctx) ctx.letterSpacing = (unit * .0045).toFixed(2) + 'px'
+      ctx.fillText(subtitle, w / 2, unit * .108, w * .8)
+      if ('letterSpacing' in ctx) ctx.letterSpacing = '0px'
+    }
+  } else if (placement === 'center') {
+    const bandH = unit * (title && subtitle ? .17 : .1)
+    const cy = h / 2
+    const shade = ctx.createLinearGradient(0, cy - bandH / 2, 0, cy + bandH / 2)
+    shade.addColorStop(0, 'rgba(8,7,6,0)')
+    shade.addColorStop(.5, 'rgba(8,7,6,.58)')
+    shade.addColorStop(1, 'rgba(8,7,6,0)')
+    ctx.fillStyle = shade
+    ctx.fillRect(0, cy - bandH / 2, w, bandH)
+    if (title) {
+      ctx.fillStyle = color || '#F6F0E4'
+      ctx.font = `500 ${Math.round(unit * .034)}px ${serifStack}`
+      ctx.fillText(title, w / 2, cy + (subtitle ? -unit * .01 : unit * .011), w * .86)
+    }
+    if (subtitle) {
+      ctx.fillStyle = 'rgba(242,236,225,.78)'
+      ctx.font = `500 ${Math.round(unit * .016)}px ${serifStack}`
+      if ('letterSpacing' in ctx) ctx.letterSpacing = (unit * .0045).toFixed(2) + 'px'
+      ctx.fillText(subtitle, w / 2, cy + unit * .03, w * .8)
+      if ('letterSpacing' in ctx) ctx.letterSpacing = '0px'
+    }
+  } else {
+    const shade = ctx.createLinearGradient(0, h - unit * .12, 0, h)
+    shade.addColorStop(0, 'rgba(8,7,6,0)')
+    shade.addColorStop(1, 'rgba(8,7,6,.66)')
+    ctx.fillStyle = shade
+    ctx.fillRect(0, h - unit * .12, w, unit * .12)
+    if (title) {
+      ctx.fillStyle = color || '#F6F0E4'
+      ctx.font = `500 ${Math.round(unit * .028)}px ${serifStack}`
+      ctx.fillText(title, w / 2, h - unit * .05 - (subtitle ? unit * .026 : 0), w * .86)
+    }
+    if (subtitle) {
+      ctx.fillStyle = 'rgba(242,236,225,.72)'
+      ctx.font = `500 ${Math.round(unit * .015)}px ${serifStack}`
+      if ('letterSpacing' in ctx) ctx.letterSpacing = (unit * .0045).toFixed(2) + 'px'
+      ctx.fillText(subtitle, w / 2, h - unit * .026, w * .8)
+      if ('letterSpacing' in ctx) ctx.letterSpacing = '0px'
+    }
   }
   ctx.restore()
 }
@@ -769,7 +810,7 @@ function drawPolaroid(ctx, w, h, ordered, source) {
     }
   }
   ctx.restore()
-  paintSlip(ctx, w, h, source.title.trim(), source.subtitle.trim())
+  paintSlip(ctx, w, h, source.title.trim(), source.subtitle.trim(), source.titlePlacement)
   return tiles
 }
 
@@ -823,7 +864,7 @@ function drawFilmstrip(ctx, w, h, ordered, source) {
     }
   }
   ctx.restore()
-  paintSlip(ctx, w, h, source.title.trim(), source.subtitle.trim())
+  paintSlip(ctx, w, h, source.title.trim(), source.subtitle.trim(), source.titlePlacement)
   return tiles
 }
 
@@ -939,7 +980,7 @@ function drawFandeck(ctx, w, h, ordered, source) {
     })
   }
   ctx.restore()
-  paintSlip(ctx, w, h, source.title.trim(), source.subtitle.trim())
+  paintSlip(ctx, w, h, source.title.trim(), source.subtitle.trim(), source.titlePlacement)
   return tiles
 }
 
@@ -985,7 +1026,7 @@ function drawDiagonal(ctx, w, h, ordered, source) {
     }
   }
   ctx.restore()
-  paintSlip(ctx, w, h, source.title.trim(), source.subtitle.trim())
+  paintSlip(ctx, w, h, source.title.trim(), source.subtitle.trim(), source.titlePlacement)
   return tiles
 }
 
@@ -1057,7 +1098,7 @@ function drawGolden(ctx, w, h, ordered, source) {
     ctx.stroke()
   }
   ctx.restore()
-  paintSlip(ctx, w, h, source.title.trim(), source.subtitle.trim())
+  paintSlip(ctx, w, h, source.title.trim(), source.subtitle.trim(), source.titlePlacement)
   return tiles
 }
 
@@ -1093,7 +1134,7 @@ function drawHoneycomb(ctx, w, h, ordered, source) {
     }
   }
   ctx.restore()
-  paintSlip(ctx, w, h, source.title.trim(), source.subtitle.trim())
+  paintSlip(ctx, w, h, source.title.trim(), source.subtitle.trim(), source.titlePlacement)
   return tiles
 }
 
@@ -1134,7 +1175,7 @@ function drawDiamond(ctx, w, h, ordered, source) {
     }
   }
   ctx.restore()
-  paintSlip(ctx, w, h, source.title.trim(), source.subtitle.trim())
+  paintSlip(ctx, w, h, source.title.trim(), source.subtitle.trim(), source.titlePlacement)
   return tiles
 }
 
@@ -1203,7 +1244,7 @@ function drawMandala(ctx, w, h, ordered, source) {
     }
   }
   ctx.restore()
-  paintSlip(ctx, w, h, source.title.trim(), source.subtitle.trim())
+  paintSlip(ctx, w, h, source.title.trim(), source.subtitle.trim(), source.titlePlacement)
   return tiles
 }
 
@@ -1403,7 +1444,11 @@ function draw(canvas, maxSide, composition) {
   const subtitle = element('subtitle').value.trim()
   const mode = composition?.mode || element('layout').value
   const unit = Math.min(w, h)
-  const photoHeight = h - unit * ((title ? .09 : 0) + (subtitle ? .06 : 0))
+  const titlePlacement = element('title-placement').value
+  const overlayTitle = titlePlacement === 'center'
+  const band = unit * ((title ? .09 : 0) + (subtitle ? .06 : 0))
+  const photoHeight = overlayTitle ? h : h - band
+  const offsetY = !overlayTitle && titlePlacement === 'top' ? band : 0
   const background = element('color').value
   const ordered = element('sort').checked
     ? [...photos].sort((a, b) => a.file.lastModified - b.file.lastModified)
@@ -1412,11 +1457,12 @@ function draw(canvas, maxSide, composition) {
   const shade = element('shadow').checked
   const special = specialLayouts[mode]
   if (special) {
-    const painted = special(ctx, w, h, ordered, { title, subtitle, gap })
+    const painted = special(ctx, w, h, ordered, { title, subtitle, gap, titlePlacement })
     if (canvas === preview) previewTiles = painted
     return
   }
   ctx.save()
+  ctx.translate(0, offsetY)
   const letterMask = mode === 'shape' && element('shape').value === 'letter'
   if (mode === 'shape' && !letterMask) mask(ctx, w, photoHeight)
   const tiles = layout(ordered, w, photoHeight, mode)
@@ -1468,6 +1514,8 @@ function draw(canvas, maxSide, composition) {
   ctx.textAlign = 'center'
   ctx.textBaseline = 'middle'
   if (letterMask) {
+    ctx.save()
+    ctx.translate(0, offsetY)
     ctx.globalCompositeOperation = 'destination-in'
     const letter = element('letter').value.trim() || 'P'
     const ink = size => {
@@ -1481,19 +1529,36 @@ function draw(canvas, maxSide, composition) {
     size *= Math.min(1, w * .88 / first.width, photoHeight * .88 / first.height)
     const fitted = ink(size)
     ctx.fillText(letter, w / 2, photoHeight / 2 + (fitted.ascent - fitted.descent) / 2)
+    ctx.restore()
   }
   ctx.globalCompositeOperation = 'destination-over'
   ctx.fillStyle = background
   if (backgroundMode !== 'transparent' || element('format').value === 'jpeg') ctx.fillRect(0, 0, w, h)
   ctx.globalCompositeOperation = 'source-over'
-  ctx.fillStyle = ['#29292c', '#000000'].includes(background) && backgroundMode !== 'transparent' ? '#fff' : '#252620'
-  if (title) {
-    ctx.font = `700 ${unit * .053}px system-ui`
-    ctx.fillText(title, w / 2, photoHeight + unit * .048, w * .9)
-  }
-  if (subtitle) {
-    ctx.font = `${unit * .03}px system-ui`
-    ctx.fillText(subtitle, w / 2, h - unit * .032, w * .9)
+  if (overlayTitle) {
+    paintSlip(ctx, w, h, title, subtitle, 'center')
+  } else {
+    ctx.fillStyle = ['#29292c', '#000000'].includes(background) && backgroundMode !== 'transparent' ? '#fff' : '#252620'
+    if (titlePlacement === 'top') {
+      const pad = unit * .055
+      if (title) {
+        ctx.font = `700 ${unit * .053}px system-ui`
+        ctx.fillText(title, w / 2, pad + unit * .04, w * .9)
+      }
+      if (subtitle) {
+        ctx.font = `${unit * .03}px system-ui`
+        ctx.fillText(subtitle, w / 2, pad + (title ? unit * .082 : unit * .022), w * .9)
+      }
+    } else {
+      if (title) {
+        ctx.font = `700 ${unit * .053}px system-ui`
+        ctx.fillText(title, w / 2, photoHeight + unit * .048, w * .9)
+      }
+      if (subtitle) {
+        ctx.font = `${unit * .03}px system-ui`
+        ctx.fillText(subtitle, w / 2, h - unit * .032, w * .9)
+      }
+    }
   }
 }
 
@@ -2189,7 +2254,7 @@ function syncTiles() {
 
 }
 
-const settings = ['layout', 'size', 'shape', 'letter', 'title', 'subtitle', 'filter', 'color', 'date', 'gap', 'shadow', 'sort', 'format']
+const settings = ['layout', 'size', 'shape', 'letter', 'title', 'subtitle', 'title-placement', 'filter', 'color', 'date', 'gap', 'shadow', 'sort', 'format']
 const snapshot = () => [backgroundMode, ...settings.map(id => {
   const input = element(id)
   return input.type === 'checkbox' ? input.checked : input.value

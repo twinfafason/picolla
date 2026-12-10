@@ -8,7 +8,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,400;0,500;0,600;1,400&family=Noto+Serif+KR:wght@300;400;600&display=swap">
 <link rel="stylesheet" href="style.css?v=31">
-<script src="app.js?v=20" defer></script>
+<script src="app.js?v=21" defer></script>
 <script src="hero.js?v=1" defer></script>
 <script src="motion.js?v=2" defer></script>
 <script src="showcase.js?v=2" defer></script></head>
@@ -258,7 +258,8 @@
 <label id="letters" hidden>모양 글자<input id="letter" maxlength="14" value="P"></label></section>
 <section><h2>크기</h2>
 <select id="size" aria-label="작품 크기"><option value="1080,1350">인스타</option><option value="1080,1920">스토리</option><option value="1080,1080">정사각</option><option value="1920,1080">16:9</option><option value="1800,1200" selected>사진 인화</option><option value="1600,1200">4:3</option><option value="2480,3508">A4 세로</option><option value="3508,2480">A4 가로</option></select></section>
-<section class="titles"><h2>제목</h2><input id="title" aria-label="제목" maxlength="80" placeholder="앨범 제목"><input id="subtitle" aria-label="작은 글" maxlength="100" placeholder="날짜 또는 장소"></section>
+<section class="titles"><h2>제목</h2><input id="title" aria-label="제목" maxlength="80" placeholder="앨범 제목"><input id="subtitle" aria-label="작은 글" maxlength="100" placeholder="날짜 또는 장소">
+<label>제목 위치<select id="title-placement" aria-label="제목 위치"><option value="bottom">아래</option><option value="top">위</option><option value="center">가운데 (이미지 위)</option></select></label></section>
 <section><label for="gap" class="split">간격 <output id="gap-value">8</output></label><input id="gap" type="range" min="0" max="40" value="8"></section>
 <section><h2>배경</h2><div class="swatches" id="swatches"><label class="custom" id="custom-swatch" title="직접 고르기"><span class="dot" id="custom-dot"></span><span class="plus" aria-hidden="true">+</span><input id="color" type="color" value="#29292c" aria-label="사용자 지정 배경색"></label></div></section>
 <section><h2>분위기</h2><div class="choices moods" id="filter-tiles"></div>
