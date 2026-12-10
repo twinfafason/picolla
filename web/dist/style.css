@@ -510,6 +510,24 @@ dialog .quiet:hover:enabled{color:var(--gold)}
 .note-status{margin-top:.8rem;min-height:1.2em;font-size:.84rem;color:var(--gold)}
 .note-status:empty{min-height:0}
 
+/* 자주 묻는 질문 */
+.faq{border-top:1px solid var(--line-soft)}
+.faq-inner{max-width:780px;margin:0 auto;padding:clamp(48px,9vh,100px) clamp(20px,5vw,64px) clamp(16px,3vh,28px)}
+.faq-inner h2{font-family:var(--serif);font-weight:400;font-size:clamp(1.7rem,3.2vw,2.6rem);letter-spacing:-.045em;color:var(--ivory)}
+.faq-list{margin-top:clamp(22px,4vh,38px);border-top:1px solid var(--line-soft)}
+.faq-item{border-bottom:1px solid var(--line-soft)}
+.faq-item summary{display:flex;align-items:center;justify-content:space-between;gap:1rem;list-style:none;
+  padding:clamp(18px,2.6vh,24px) 0;font-family:var(--serif);font-weight:400;font-size:clamp(.98rem,1.3vw,1.16rem);
+  color:var(--ivory);cursor:pointer;word-break:keep-all}
+.faq-item summary::-webkit-details-marker{display:none}
+.faq-item summary::after{content:"+";flex:0 0 auto;font-family:var(--sans);font-size:1.1rem;font-weight:300;
+  color:var(--gold);transition:color .25s}
+.faq-item[open] summary::after{content:"–"}
+.faq-item summary:hover{color:var(--gold-soft)}
+.faq-item summary:hover::after{color:var(--gold-soft)}
+.faq-item p{margin:0 0 clamp(18px,2.8vh,26px);max-width:62ch;font-size:.92rem;line-height:1.8;
+  color:rgba(242,236,225,.68);word-break:keep-all}
+
 /* 마무리 · 푸터 */
 .closing{padding:clamp(64px,13vh,146px) clamp(20px,5vw,64px);text-align:center}
 .closing h2{font-family:var(--serif);font-weight:400;font-size:clamp(2rem,5.2vw,4.2rem);line-height:1.22;letter-spacing:-.05em;
