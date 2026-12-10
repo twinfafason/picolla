@@ -58,7 +58,7 @@ function overlapGrid(items, w, h) {
   const idealRows = Math.max(1, Math.round(Math.sqrt(count * innerH / innerW)))
   const spanOf = group => group.reduce((total, r, index) => total + r * (index < group.length - 1 ? 1 - lap : 1), 0)
   const plans = []
-  for (let rows = 1; rows <= Math.min(count, idealRows + 4); rows++) {
+  for (let rows = 1; rows <= Math.min(count, idealRows + 6); rows++) {
     const perRow = Math.ceil(count / rows)
     if (Math.ceil(count / perRow) !== rows) continue
     const heights = []
@@ -71,7 +71,7 @@ function overlapGrid(items, w, h) {
       total += height
     }
     const rest = total - heights[heights.length - 1]
-    const needed = rest > 0 ? (total - innerH) / rest : 0
+    const needed = rest > 0 ? (total - innerH) / rest : (total - innerH) / Math.max(1, innerH)
     const score = needed >= 0 && needed <= .26 ? Math.abs(needed - .09) : 1 + Math.abs(needed)
     plans.push({perRow, heights, total, needed, score})
   }
@@ -97,6 +97,13 @@ function overlapGrid(items, w, h) {
   const minY = Math.min(...tiles.map(t => t.y))
   const maxX = Math.max(...tiles.map(t => t.x + t.w))
   const maxY = Math.max(...tiles.map(t => t.y + t.h))
+  // 아주 적거나 아주 많은 장수에서는 고른 배치가 캔버스 한 줄로 Collapse될 수 있다.
+  // 그럴 때는 사진작은 칸을 고르게 채우는 격자로 돌아간다.
+  const covered = tiles.reduce((sum, t) => sum + t.w * t.h, 0) / Math.max(1, innerW * innerH)
+  if (maxY - minY < innerH * .72 || covered < .62) {
+    const columns = Math.max(1, Math.min(count, Math.round(Math.sqrt(count * innerW / innerH))))
+    return grid(items, margin, margin, innerW, innerH, columns, margin * .28)
+  }
   const fit = Math.min(1, innerW / Math.max(1, maxX - minX), innerH / Math.max(1, maxY - minY))
   if (fit < 1) {
     const cx = (minX + maxX) / 2
@@ -366,6 +373,927 @@ function drawContactSheet(ctx, w, h, ordered, source) {
   return tiles
 }
 
+/* ── 새 구도를 위한 공통 도구 ── */
+const activeFilter = () => (element('filter').value === 'none' ? '' : element('filter').value)
+
+function fitGrid(count, w, h) {
+  let best = {cols: Math.max(1, count), rows: 1, score: Infinity}
+  for (let cols = 1; cols <= Math.max(1, count); cols++) {
+    const rows = Math.ceil(count / cols)
+    const waste = rows * cols - count
+    const aspect = (cols / rows) / Math.max(.0001, w / h)
+    const score = waste * 0.9 + Math.abs(Math.log(aspect)) * 2
+    if (score < best.score) best = {cols, rows, score}
+  }
+  return best
+}
+
+function seeded(seed) {
+  let state = seed >>> 0
+  return () => {
+    state = (state + 0x6D2B79F5) >>> 0
+    let t = state
+    t = Math.imul(t ^ (t >>> 15), t | 1)
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61)
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296
+  }
+}
+
+function fillPhoto(ctx, photo, x, y, w, h) {
+  paintCover(ctx, photo, x, y, w, h, activeFilter())
+}
+
+function clipFill(ctx, photo, x, y, w, h, path) {
+  ctx.save()
+  ctx.beginPath()
+  path(ctx)
+  ctx.clip()
+  fillPhoto(ctx, photo, x, y, w, h)
+  ctx.restore()
+}
+
+function circlePath(ctx, cx, cy, r) {
+  ctx.beginPath()
+  ctx.arc(cx, cy, Math.max(.5, r), 0, Math.PI * 2)
+}
+
+function hexPath(ctx, cx, cy, r) {
+  ctx.moveTo(cx, cy - r)
+  for (let k = 1; k < 6; k++) {
+    const angle = -Math.PI / 2 + k * Math.PI / 3
+    ctx.lineTo(cx + Math.cos(angle) * r, cy + Math.sin(angle) * r)
+  }
+  ctx.closePath()
+}
+
+function diamondPath(ctx, cx, cy, halfW, halfH) {
+  ctx.moveTo(cx, cy - halfH)
+  ctx.lineTo(cx + halfW, cy)
+  ctx.lineTo(cx, cy + halfH)
+  ctx.lineTo(cx - halfW, cy)
+  ctx.closePath()
+}
+
+function wrapLines(ctx, text, maxWidth, maxLines) {
+  const words = String(text).trim().split(/\s+/)
+  const lines = []
+  let line = ''
+  for (const word of words) {
+    const next = line ? line + ' ' + word : word
+    if (line && ctx.measureText(next).width > maxWidth) {
+      lines.push(line)
+      line = word
+      if (lines.length === maxLines) return lines
+    } else {
+      line = next
+    }
+  }
+  if (line && lines.length < maxLines) lines.push(line)
+  return lines
+}
+
+function paintSlip(ctx, w, h, title, subtitle, color) {
+  if (!title && !subtitle) return
+  const unit = Math.min(w, h)
+  const shade = ctx.createLinearGradient(0, h - unit * .12, 0, h)
+  shade.addColorStop(0, 'rgba(8,7,6,0)')
+  shade.addColorStop(1, 'rgba(8,7,6,.66)')
+  ctx.save()
+  ctx.fillStyle = shade
+  ctx.fillRect(0, h - unit * .12, w, unit * .12)
+  ctx.textAlign = 'center'
+  ctx.textBaseline = 'alphabetic'
+  if (title) {
+    ctx.fillStyle = color || '#F6F0E4'
+    ctx.font = `500 ${Math.round(unit * .028)}px ${serifStack}`
+    ctx.fillText(title, w / 2, h - unit * .05 - (subtitle ? unit * .026 : 0), w * .86)
+  }
+  if (subtitle) {
+    ctx.fillStyle = 'rgba(242,236,225,.72)'
+    ctx.font = `500 ${Math.round(unit * .015)}px ${serifStack}`
+    if ('letterSpacing' in ctx) ctx.letterSpacing = (unit * .0045).toFixed(2) + 'px'
+    ctx.fillText(subtitle, w / 2, h - unit * .026, w * .8)
+    if ('letterSpacing' in ctx) ctx.letterSpacing = '0px'
+  }
+  ctx.restore()
+}
+
+/* ── 신문 1면 ── */
+function drawFrontpage(ctx, w, h, ordered, source) {
+  const unit = Math.min(w, h)
+  const m = unit * .045
+  const line = Math.max(1, unit * .0018)
+  const ink = '#241F18'
+  ctx.save()
+  const paper = ctx.createLinearGradient(0, 0, 0, h)
+  paper.addColorStop(0, '#FBF7EE')
+  paper.addColorStop(1, '#ECE4D3')
+  ctx.fillStyle = paper
+  ctx.fillRect(0, 0, w, h)
+  const mastSize = Math.round(unit * .082)
+  const masthead = (source.title.trim() || 'PICOLLA').toUpperCase()
+  ctx.textAlign = 'center'
+  ctx.textBaseline = 'alphabetic'
+  ctx.fillStyle = ink
+  ctx.font = `500 ${mastSize}px ${serifStack}`
+  if ('letterSpacing' in ctx) ctx.letterSpacing = (unit * .009).toFixed(2) + 'px'
+  ctx.fillText(masthead, w / 2, m + mastSize * .84, w - m * 2)
+  if ('letterSpacing' in ctx) ctx.letterSpacing = '0px'
+  let y = m + mastSize * 1.02
+  ctx.fillStyle = ink
+  ctx.fillRect(m, y, w - m * 2, line * 1.6)
+  ctx.fillRect(m, y + line * 3.4, w - m * 2, line * .7)
+  y += line * 3.4 + unit * .034
+  const today = new Date()
+  const stamp = `${today.getFullYear()}.${String(today.getMonth() + 1).padStart(2, '0')}.${String(today.getDate()).padStart(2, '0')}`
+  ctx.font = `600 ${Math.round(unit * .0155)}px ${monoStack}`
+  if ('letterSpacing' in ctx) ctx.letterSpacing = (unit * .0022).toFixed(2) + 'px'
+  ctx.fillStyle = 'rgba(36,31,24,.62)'
+  ctx.textAlign = 'left'
+  ctx.fillText(stamp, m, y)
+  ctx.textAlign = 'right'
+  ctx.fillText(`${ordered.length} ${ordered.length === 1 ? 'MOMENT' : 'MOMENTS'}`, w - m, y)
+  if ('letterSpacing' in ctx) ctx.letterSpacing = '0px'
+  const tiles = []
+  if (!ordered.length) { ctx.restore(); return tiles }
+  const top = y + unit * .022
+  const bottom = h - m
+  const gap = unit * .014
+  const heroH = (bottom - top) * .46
+  const leadW = (w - m * 2) * .62
+  const lead = ordered[0]
+  fillPhoto(ctx, lead, m, top, leadW, heroH)
+  ctx.strokeStyle = 'rgba(36,31,24,.30)'
+  ctx.lineWidth = line
+  ctx.strokeRect(m + line / 2, top + line / 2, Math.max(1, leadW - line), Math.max(1, heroH - line))
+  tiles.push({photo: lead, x: m, y: top, w: leadW, h: heroH})
+  let rest = ordered.slice(1)
+  const rightX = m + leadW + gap
+  const rightW = w - m - rightX
+  let contentTop = top
+  if (source.subtitle.trim()) {
+    ctx.textAlign = 'left'
+    ctx.textBaseline = 'top'
+    ctx.fillStyle = ink
+    ctx.font = `500 ${Math.round(unit * .029)}px ${serifStack}`
+    const lines = wrapLines(ctx, source.subtitle.trim(), rightW, 3)
+    for (const text of lines) {
+      ctx.fillText(text, rightX, contentTop, rightW)
+      contentTop += unit * .037
+    }
+    ctx.fillRect(rightX, contentTop + unit * .006, rightW, line * 1.4)
+    contentTop += unit * .028
+  }
+  const columnArea = top + heroH - contentTop
+  if (rest.length && columnArea > unit * .06 && rightW > unit * .06) {
+    const take = Math.min(rest.length, columnArea > heroH * .5 ? 2 : 1)
+    const group = rest.slice(0, take)
+    rest = rest.slice(take)
+    for (const tile of grid(group, rightX, contentTop, rightW, columnArea, 1, gap * .5)) {
+      fillPhoto(ctx, tile.photo, tile.x, tile.y, tile.w, tile.h)
+      tiles.push(tile)
+    }
+  }
+  const bandTop = top + heroH + unit * .028
+  if (rest.length && bottom - bandTop > unit * .05) {
+    ctx.fillStyle = ink
+    ctx.fillRect(m, bandTop - unit * .015, w - m * 2, line * .7)
+    const columns = rest.length <= 2 ? rest.length : rest.length <= 6 ? 3 : rest.length <= 12 ? 4 : 5
+    for (const tile of grid(rest, m, bandTop, w - m * 2, bottom - bandTop, columns, gap * .45)) {
+      fillPhoto(ctx, tile.photo, tile.x, tile.y, tile.w, tile.h)
+      tiles.push(tile)
+    }
+  }
+  ctx.restore()
+  return tiles
+}
+
+/* ── 3폭 트립틱 ── */
+function drawTriptych(ctx, w, h, ordered, source) {
+  const unit = Math.min(w, h)
+  ctx.save()
+  const wall = ctx.createLinearGradient(0, 0, 0, h)
+  wall.addColorStop(0, '#EBE4D5')
+  wall.addColorStop(.55, '#E2DAC9')
+  wall.addColorStop(1, '#D3C9B4')
+  ctx.fillStyle = wall
+  ctx.fillRect(0, 0, w, h)
+  const m = unit * .06
+  const gap = unit * .026
+  const foot = unit * .085
+  const panelW = (w - m * 2 - gap * 2) / 3
+  const panelH = h - m * 2 - foot
+  const tiles = []
+  const count = ordered.length
+  const base = Math.floor(count / 3)
+  const extra = count - base * 3
+  const sizes = [base + (extra > 0 ? 1 : 0), base + (extra > 1 ? 1 : 0), base]
+  const labels = ['I', 'II', 'III']
+  let start = 0
+  sizes.forEach((size, index) => {
+    if (!size) return
+    const group = ordered.slice(start, start + size)
+    start += size
+    const x = m + index * (panelW + gap)
+    ctx.fillStyle = '#F9F5EC'
+    ctx.fillRect(x, m, panelW, panelH)
+    ctx.strokeStyle = 'rgba(44,39,31,.50)'
+    ctx.lineWidth = Math.max(1, unit * .0014)
+    ctx.strokeRect(x + .5, m + .5, Math.max(1, panelW - 1), Math.max(1, panelH - 1))
+    const inset = unit * .011
+    for (const tile of justified(group, panelW - inset * 2, panelH - inset * 2, true)) {
+      const box = {photo: tile.photo, x: x + inset + tile.x, y: m + inset + tile.y, w: tile.w, h: tile.h}
+      fillPhoto(ctx, box.photo, box.x, box.y, box.w, box.h)
+      tiles.push(box)
+    }
+    ctx.textAlign = 'center'
+    ctx.textBaseline = 'alphabetic'
+    ctx.fillStyle = 'rgba(44,39,31,.62)'
+    ctx.font = `500 ${Math.round(unit * .022)}px ${serifStack}`
+    if ('letterSpacing' in ctx) ctx.letterSpacing = (unit * .006).toFixed(2) + 'px'
+    ctx.fillText(labels[index], x + panelW / 2, m + panelH + unit * .046)
+    if ('letterSpacing' in ctx) ctx.letterSpacing = '0px'
+  })
+  ctx.restore()
+  return tiles
+}
+
+/* ── 양면 화보 ── */
+function drawSpread(ctx, w, h, ordered, source) {
+  const unit = Math.min(w, h)
+  ctx.save()
+  const paper = ctx.createLinearGradient(0, 0, w, 0)
+  paper.addColorStop(0, '#EDE5D6')
+  paper.addColorStop(.46, '#F6F1E6')
+  paper.addColorStop(.54, '#F6F1E6')
+  paper.addColorStop(1, '#EDE5D6')
+  ctx.fillStyle = paper
+  ctx.fillRect(0, 0, w, h)
+  const tiles = []
+  const mid = w / 2
+  const m = unit * .045
+  const head = unit * .058
+  const footH = unit * .048
+  const inner = unit * .018
+  const bodyTop = m + head
+  const bodyH = Math.max(1, h - m - footH - bodyTop)
+  if (ordered.length) {
+    const half = Math.ceil(ordered.length / 2)
+    const pages = [ordered.slice(0, half), ordered.slice(half)]
+    const rects = [
+      {x: m + inner, y: bodyTop, w: mid - m - inner * 2, h: bodyH},
+      {x: mid + inner, y: bodyTop, w: w - m - mid - inner * 2, h: bodyH}
+    ]
+    const seam = Math.max(1, unit * .005)
+    pages.forEach((group, index) => {
+      if (!group.length) return
+      const rect = rects[index]
+      for (const tile of justified(group, rect.w, rect.h, false)) {
+        const box = {photo: tile.photo, x: rect.x + tile.x + seam / 2, y: rect.y + tile.y + seam / 2,
+          w: Math.max(1, tile.w - seam), h: Math.max(1, tile.h - seam)}
+        fillPhoto(ctx, box.photo, box.x, box.y, box.w, box.h)
+        tiles.push(box)
+      }
+    })
+    ctx.textBaseline = 'alphabetic'
+    ctx.textAlign = 'left'
+    ctx.fillStyle = 'rgba(58,48,34,.62)'
+    if (source.title.trim()) {
+      ctx.font = `500 ${Math.round(unit * .019)}px ${serifStack}`
+      if ('letterSpacing' in ctx) ctx.letterSpacing = (unit * .004).toFixed(2) + 'px'
+      ctx.fillText(source.title.trim(), m + inner, m + head * .55, mid - m - inner * 2)
+      if ('letterSpacing' in ctx) ctx.letterSpacing = '0px'
+    }
+    if (source.subtitle.trim()) {
+      ctx.textAlign = 'right'
+      ctx.font = `500 ${Math.round(unit * .015)}px ${serifStack}`
+      ctx.fillText(source.subtitle.trim(), w - m - inner, m + head * .55, mid - m - inner * 2)
+    }
+    ctx.textAlign = 'center'
+    ctx.font = `500 ${Math.round(unit * .015)}px ${serifStack}`
+    ctx.fillStyle = 'rgba(58,48,34,.48)'
+    ctx.fillText('1', m + inner * 2, h - m * .55)
+    ctx.fillText('2', w - m - inner * 2, h - m * .55)
+  }
+  const shade = ctx.createLinearGradient(mid - unit * .075, 0, mid + unit * .075, 0)
+  shade.addColorStop(0, 'rgba(58,46,32,0)')
+  shade.addColorStop(.46, 'rgba(52,41,28,.10)')
+  shade.addColorStop(.5, 'rgba(36,28,18,.30)')
+  shade.addColorStop(.54, 'rgba(52,41,28,.10)')
+  shade.addColorStop(1, 'rgba(58,46,32,0)')
+  ctx.fillStyle = shade
+  ctx.fillRect(mid - unit * .075, 0, unit * .15, h)
+  ctx.fillStyle = 'rgba(48,38,26,.16)'
+  ctx.fillRect(mid - .5, 0, 1, h)
+  ctx.restore()
+  return tiles
+}
+
+/* ── 폴라로이드 산개 ── */
+function drawPolaroid(ctx, w, h, ordered, source) {
+  const unit = Math.min(w, h)
+  ctx.save()
+  const surface = ctx.createRadialGradient(w * .44, h * .32, unit * .08, w * .5, h * .52, Math.max(w, h) * .8)
+  surface.addColorStop(0, '#2A231B')
+  surface.addColorStop(.6, '#191410')
+  surface.addColorStop(1, '#0C0A08')
+  ctx.fillStyle = surface
+  ctx.fillRect(0, 0, w, h)
+  const tiles = []
+  const count = ordered.length
+  if (count) {
+    const rand = seeded(7919 + count * 13)
+    const cols = Math.max(1, Math.round(Math.sqrt(count * (w / h) * 1.05)))
+    const rows = Math.ceil(count / cols)
+    const cellW = w / cols
+    const cellH = h / rows
+    const cardW = Math.min(cellW * 1.04, cellH * 1.04 * .84)
+    const cardH = cardW * 1.2
+    const edge = Math.max(2, cardW * .045)
+    const bottomEdge = Math.max(4, cardW * .155)
+    const photoW = Math.max(1, cardW - edge * 2)
+    const photoH = Math.max(1, cardH - edge - bottomEdge)
+    for (let row = 0; row < rows; row++) {
+      const items = ordered.slice(row * cols, row * cols + cols)
+      if (!items.length) break
+      const slot = w / cols
+      const offset = (w - items.length * slot) / 2
+      items.forEach((photo, index) => {
+        const cx = offset + (index + .5) * slot + (rand() - .5) * slot * .10
+        const cy = (row + .5) * cellH + (rand() - .5) * cellH * .09
+        const angle = (rand() - .5) * (count > 24 ? .16 : .26)
+        ctx.save()
+        ctx.translate(cx, cy)
+        ctx.rotate(angle)
+        ctx.shadowColor = 'rgba(0,0,0,.58)'
+        ctx.shadowBlur = cardW * .12
+        ctx.shadowOffsetY = cardW * .05
+        ctx.fillStyle = '#FCF9F1'
+        roundRect(ctx, -cardW / 2, -cardH / 2, cardW, cardH, cardW * .012)
+        ctx.fill()
+        ctx.shadowColor = 'transparent'
+        ctx.shadowBlur = 0
+        ctx.shadowOffsetY = 0
+        ctx.save()
+        roundRect(ctx, -cardW / 2 + edge, -cardH / 2 + edge, photoW, photoH, cardW * .004)
+        ctx.clip()
+        fillPhoto(ctx, photo, -photoW / 2, -cardH / 2 + edge, photoW, photoH)
+        ctx.restore()
+        ctx.strokeStyle = 'rgba(0,0,0,.14)'
+        ctx.lineWidth = Math.max(1, cardW * .006)
+        ctx.strokeRect(-photoW / 2, -cardH / 2 + edge, photoW, photoH)
+        ctx.restore()
+        tiles.push({photo, x: cx - cardW / 2, y: cy - cardH / 2, w: cardW, h: cardH, angle})
+      })
+    }
+  }
+  ctx.restore()
+  paintSlip(ctx, w, h, source.title.trim(), source.subtitle.trim())
+  return tiles
+}
+
+/* ── 영화 필름 띠 ── */
+function drawFilmstrip(ctx, w, h, ordered, source) {
+  const unit = Math.min(w, h)
+  ctx.save()
+  ctx.fillStyle = '#0A0908'
+  ctx.fillRect(0, 0, w, h)
+  const tiles = []
+  const count = ordered.length
+  if (count) {
+    const stripCount = count <= 4 ? 1 : count <= 10 ? 2 : count <= 24 ? 3 : 4
+    const per = Math.ceil(count / stripCount)
+    const bandGap = unit * .024
+    const stripH = (h - bandGap * (stripCount - 1)) / stripCount
+    const perf = stripH * .135
+    const side = unit * .024
+    const frameGap = Math.max(1, unit * .004)
+    const avail = w - side * 2
+    let frameW = (stripH - perf * 2 - stripH * .05) * 1.5
+    if (frameW * per + frameGap * (per - 1) > avail) frameW = (avail - frameGap * (per - 1)) / per
+    const frameH = frameW / 1.5
+    const holeW = perf * .78
+    const holeH = perf * .46
+    const pitch = holeW * 1.85
+    for (let strip = 0; strip < stripCount; strip++) {
+      const items = ordered.slice(strip * per, strip * per + per)
+      if (!items.length) continue
+      const y = strip * (stripH + bandGap)
+      ctx.fillStyle = '#141210'
+      ctx.fillRect(0, y, w, stripH)
+      ctx.fillStyle = 'rgba(238,231,216,.70)'
+      for (let hx = unit * .008; hx < w - holeW; hx += pitch) {
+        roundRect(ctx, hx, y + perf * .22, holeW, holeH, holeH * .28)
+        ctx.fill()
+        roundRect(ctx, hx, y + stripH - perf * .68, holeW, holeH, holeH * .28)
+        ctx.fill()
+      }
+      const totalW = frameW * items.length + frameGap * (items.length - 1)
+      let x = (w - totalW) / 2
+      const imageY = y + (stripH - frameH) / 2
+      items.forEach(photo => {
+        fillPhoto(ctx, photo, x, imageY, frameW, frameH)
+        ctx.strokeStyle = 'rgba(255,255,255,.06)'
+        ctx.lineWidth = Math.max(1, unit * .0008)
+        ctx.strokeRect(x + .5, imageY + .5, Math.max(1, frameW - 1), Math.max(1, frameH - 1))
+        tiles.push({photo, x, y: imageY, w: frameW, h: frameH})
+        x += frameW + frameGap
+      })
+    }
+  }
+  ctx.restore()
+  paintSlip(ctx, w, h, source.title.trim(), source.subtitle.trim())
+  return tiles
+}
+
+/* ── 우표 시트 ── */
+function drawStamp(ctx, w, h, ordered, source) {
+  const unit = Math.min(w, h)
+  ctx.save()
+  ctx.fillStyle = '#E7DCC4'
+  ctx.fillRect(0, 0, w, h)
+  const tiles = []
+  const count = ordered.length
+  const m = unit * .045
+  const head = unit * .052
+  ctx.fillStyle = 'rgba(74,60,42,.72)'
+  ctx.font = `600 ${Math.round(unit * .016)}px ${monoStack}`
+  ctx.textAlign = 'left'
+  ctx.textBaseline = 'middle'
+  if ('letterSpacing' in ctx) ctx.letterSpacing = (unit * .0034).toFixed(2) + 'px'
+  ctx.fillText('PICOLLA POST', m, m + head * .34)
+  ctx.textAlign = 'right'
+  ctx.fillText(`${count} ${count === 1 ? 'STAMP' : 'STAMPS'}`, w - m, m + head * .34)
+  if ('letterSpacing' in ctx) ctx.letterSpacing = '0px'
+  if (count) {
+    const areaY = m + head
+    const areaH = Math.max(1, h - m - areaY)
+    const {cols, rows} = fitGrid(count, w - m * 2, areaH)
+    const cellW = (w - m * 2) / cols
+    const cellH = areaH / rows
+    const ratio = 1.26
+    const stampW = Math.min(cellW * .86, cellH * .86 * ratio)
+    const stampH = stampW / ratio
+    const pitch = stampW / 9
+    const bite = pitch * .30
+    let index = 0
+    for (let row = 0; row < rows && index < count; row++) {
+      const used = Math.min(cols, count - index)
+      const rowX = m + (w - m * 2 - used * cellW) / 2
+      for (let col = 0; col < used; col++) {
+        const x = rowX + (col + .5) * cellW - stampW / 2
+        const y = areaY + (row + .5) * cellH - stampH / 2
+        const photo = ordered[index++]
+        ctx.fillStyle = '#FCF8EE'
+        ctx.fillRect(x, y, stampW, stampH)
+        ctx.fillStyle = '#E7DCC4'
+        for (let px = x + pitch / 2; px < x + stampW; px += pitch) {
+          circlePath(ctx, px, y, bite)
+          ctx.fill()
+          circlePath(ctx, px, y + stampH, bite)
+          ctx.fill()
+        }
+        for (let py = y + pitch / 2; py < y + stampH; py += pitch) {
+          circlePath(ctx, x, py, bite)
+          ctx.fill()
+          circlePath(ctx, x + stampW, py, bite)
+          ctx.fill()
+        }
+        const inset = stampW * .07
+        fillPhoto(ctx, photo, x + inset, y + inset, stampW - inset * 2, stampH - inset * 2)
+        ctx.strokeStyle = 'rgba(74,60,42,.30)'
+        ctx.lineWidth = Math.max(1, unit * .0008)
+        ctx.strokeRect(x + inset, y + inset, stampW - inset * 2, stampH - inset * 2)
+        tiles.push({photo, x, y, w: stampW, h: stampH})
+      }
+    }
+  }
+  ctx.restore()
+  return tiles
+}
+
+/* ── 부채꼴 카드 덱 ── */
+function drawFandeck(ctx, w, h, ordered, source) {
+  const unit = Math.min(w, h)
+  ctx.save()
+  const surface = ctx.createRadialGradient(w * .5, h * .92, unit * .08, w * .5, h * .6, Math.max(w, h) * .9)
+  surface.addColorStop(0, '#2A2219')
+  surface.addColorStop(.55, '#171310')
+  surface.addColorStop(1, '#0A0807')
+  ctx.fillStyle = surface
+  ctx.fillRect(0, 0, w, h)
+  const tiles = []
+  const count = ordered.length
+  if (count) {
+    const sweep = Math.max(1.5, Math.min(2.35, 2.6 - count * .03))
+    const cardH = Math.max(unit * .22, Math.min(unit * .48, unit * .44 * Math.pow(18 / Math.max(4, count), .28)))
+    const cardW = cardH * .74
+    const radius = Math.max(cardH * 1.1, w * 1.06 / (2 * Math.sin(sweep / 2)))
+    const pivotY = radius + h * .34
+    const pad = cardW * .05
+    ordered.forEach((photo, index) => {
+      const t = count === 1 ? .5 : index / (count - 1)
+      const angle = -sweep / 2 + sweep * t
+      const cx = w / 2 + Math.sin(angle) * radius
+      const cy = pivotY - Math.cos(angle) * radius
+      ctx.save()
+      ctx.translate(cx, cy)
+      ctx.rotate(angle)
+      ctx.shadowColor = 'rgba(0,0,0,.6)'
+      ctx.shadowBlur = cardW * .18
+      ctx.shadowOffsetY = cardW * .05
+      ctx.fillStyle = '#FBF7EE'
+      roundRect(ctx, -cardW / 2, -cardH / 2, cardW, cardH, cardW * .05)
+      ctx.fill()
+      ctx.shadowColor = 'transparent'
+      ctx.shadowBlur = 0
+      ctx.shadowOffsetY = 0
+      ctx.save()
+      roundRect(ctx, -cardW / 2 + pad, -cardH / 2 + pad, cardW - pad * 2, cardH - pad * 2, cardW * .035)
+      ctx.clip()
+      fillPhoto(ctx, photo, -cardW / 2 + pad, -cardH / 2 + pad, cardW - pad * 2, cardH - pad * 2)
+      ctx.restore()
+      ctx.restore()
+      tiles.push({photo, x: cx - cardW / 2, y: cy - cardH / 2, w: cardW, h: cardH, angle})
+    })
+  }
+  ctx.restore()
+  paintSlip(ctx, w, h, source.title.trim(), source.subtitle.trim())
+  return tiles
+}
+
+/* ── 대각선 띠 ── */
+function drawDiagonal(ctx, w, h, ordered, source) {
+  const unit = Math.min(w, h)
+  ctx.save()
+  const base = ctx.createLinearGradient(0, 0, w, h)
+  base.addColorStop(0, '#161310')
+  base.addColorStop(1, '#0A0807')
+  ctx.fillStyle = base
+  ctx.fillRect(0, 0, w, h)
+  const tiles = []
+  const count = ordered.length
+  if (count) {
+    const angle = -.26
+    const cos = Math.cos(angle)
+    const sin = Math.sin(angle)
+    const boxW = Math.abs(w * cos) + Math.abs(h * sin)
+    const boxH = Math.abs(w * sin) + Math.abs(h * cos)
+    const bands = count <= 4 ? 1 : count <= 9 ? 2 : count <= 20 ? 3 : 4
+    const per = Math.ceil(count / bands)
+    const bandGap = unit * .012
+    const bandH = boxH / bands
+    ctx.translate(w / 2, h / 2)
+    ctx.rotate(angle)
+    let start = 0
+    for (let band = 0; band < bands; band++) {
+      const group = ordered.slice(start, start + per)
+      start += per
+      if (!group.length) continue
+      const top = -boxH / 2 + band * bandH
+      for (const tile of justified(group, boxW, Math.max(1, bandH - bandGap), false)) {
+        const x = -boxW / 2 + tile.x
+        const y = top + bandGap / 2 + tile.y
+        fillPhoto(ctx, tile.photo, x, y, tile.w, tile.h)
+        const cxr = x + tile.w / 2
+        const cyr = y + tile.h / 2
+        const cx = w / 2 + cxr * cos - cyr * sin
+        const cy = h / 2 + cxr * sin + cyr * cos
+        tiles.push({photo: tile.photo, x: cx - tile.w / 2, y: cy - tile.h / 2, w: tile.w, h: tile.h, angle})
+      }
+    }
+  }
+  ctx.restore()
+  paintSlip(ctx, w, h, source.title.trim(), source.subtitle.trim())
+  return tiles
+}
+
+/* ── 황금비율 ── */
+function goldenRegions(w, h) {
+  const p = .618
+  const heroW = w * p
+  const heroH = h * p
+  return [
+    {x: 0, y: 0, w: heroW, h: heroH},
+    {x: heroW, y: 0, w: w - heroW, h: heroH},
+    {x: 0, y: heroH, w: heroW, h: h - heroH},
+    {x: heroW, y: heroH, w: w - heroW, h: h - heroH}
+  ]
+}
+
+function drawGolden(ctx, w, h, ordered, source) {
+  const unit = Math.min(w, h)
+  ctx.save()
+  ctx.fillStyle = '#F4EFE4'
+  ctx.fillRect(0, 0, w, h)
+  const tiles = []
+  const count = ordered.length
+  if (count) {
+    const regions = goldenRegions(w, h)
+    const gap = Math.max(1, unit * .007)
+    const inset = region => ({x: region.x, y: region.y, w: Math.max(1, region.w - gap), h: Math.max(1, region.h - gap)})
+    const hero = inset(regions[0])
+    const lead = ordered[0]
+    fillPhoto(ctx, lead, hero.x, hero.y, hero.w, hero.h)
+    tiles.push({photo: lead, x: hero.x, y: hero.y, w: hero.w, h: hero.h})
+    const rest = ordered.slice(1)
+    const zones = [regions[1], regions[2], regions[3]].map(inset)
+    if (rest.length) {
+      const weights = zones.map(zone => zone.w * zone.h)
+      const totalWeight = weights.reduce((a, b) => a + b, 0)
+      const counts = []
+      let assigned = 0
+      weights.forEach((weight, index) => {
+        if (index === weights.length - 1) {
+          counts.push(rest.length - assigned)
+          return
+        }
+        const share = Math.min(rest.length - assigned, Math.max(1, Math.round(rest.length * weight / totalWeight)))
+        counts.push(share)
+        assigned += share
+      })
+      let cursor = 0
+      zones.forEach((zone, index) => {
+        const take = Math.max(0, Math.min(counts[index], rest.length - cursor))
+        if (!take) return
+        const group = rest.slice(cursor, cursor + take)
+        cursor += take
+        const fit = fitGrid(take, zone.w, zone.h)
+        for (const tile of grid(group, zone.x, zone.y, zone.w, zone.h, fit.cols, gap * .35)) {
+          fillPhoto(ctx, tile.photo, tile.x, tile.y, tile.w, tile.h)
+          tiles.push(tile)
+        }
+      })
+    }
+    ctx.strokeStyle = 'rgba(210,180,134,.34)'
+    ctx.lineWidth = Math.max(1, unit * .0012)
+    const p = .618
+    ctx.beginPath()
+    ctx.moveTo(w * p, 0)
+    ctx.lineTo(w * p, h)
+    ctx.moveTo(0, h * p)
+    ctx.lineTo(w, h * p)
+    ctx.stroke()
+  }
+  ctx.restore()
+  paintSlip(ctx, w, h, source.title.trim(), source.subtitle.trim())
+  return tiles
+}
+
+/* ── 육각 벌집 ── */
+function drawHoneycomb(ctx, w, h, ordered, source) {
+  const unit = Math.min(w, h)
+  ctx.save()
+  const base = ctx.createLinearGradient(0, 0, w, h)
+  base.addColorStop(0, '#191208')
+  base.addColorStop(1, '#0A0806')
+  ctx.fillStyle = base
+  ctx.fillRect(0, 0, w, h)
+  const tiles = []
+  const count = ordered.length
+  if (count) {
+    const {cols, rows} = fitGrid(count, w, h)
+    const sqrt3 = Math.sqrt(3)
+    const r = Math.min(w / (cols * sqrt3 + .5), h / (2 + (rows - 1) * 1.5))
+    const pitchX = sqrt3 * r
+    const pitchY = 1.5 * r
+    let index = 0
+    for (let row = 0; row < rows && index < count; row++) {
+      const used = Math.min(cols, count - index)
+      const rowWidth = used * pitchX
+      const rowStart = (w - rowWidth) / 2 + pitchX / 2
+      const cy = (h - (2 * r + (rows - 1) * pitchY)) / 2 + r + row * pitchY
+      for (let col = 0; col < used; col++) {
+        const cx = rowStart + col * pitchX
+        const photo = ordered[index++]
+        clipFill(ctx, photo, cx - pitchX / 2, cy - r, pitchX, 2 * r, c => hexPath(c, cx, cy, r * .955))
+        tiles.push({photo, x: cx - pitchX / 2, y: cy - r, w: pitchX, h: 2 * r})
+      }
+    }
+  }
+  ctx.restore()
+  paintSlip(ctx, w, h, source.title.trim(), source.subtitle.trim())
+  return tiles
+}
+
+/* ── 마름모 격자 ── */
+function drawDiamond(ctx, w, h, ordered, source) {
+  const unit = Math.min(w, h)
+  ctx.save()
+  const base = ctx.createLinearGradient(0, 0, 0, h)
+  base.addColorStop(0, '#16130F')
+  base.addColorStop(1, '#0A0806')
+  ctx.fillStyle = base
+  ctx.fillRect(0, 0, w, h)
+  const tiles = []
+  const count = ordered.length
+  if (count) {
+    const {cols, rows} = fitGrid(count, w, h)
+    const cellW = w / cols
+    const cellH = h / rows
+    const halfW = cellW * .47
+    const halfH = cellH * .47
+    let index = 0
+    for (let row = 0; row < rows && index < count; row++) {
+      const used = Math.min(cols, count - index)
+      for (let col = 0; col < used; col++) {
+        const cx = (w - used * cellW) / 2 + (col + .5) * cellW
+        const cy = (row + .5) * cellH
+        const photo = ordered[index++]
+        clipFill(ctx, photo, cx - halfW, cy - halfH, halfW * 2, halfH * 2, c => diamondPath(c, cx, cy, halfW, halfH))
+        ctx.save()
+        ctx.beginPath()
+        diamondPath(ctx, cx, cy, halfW, halfH)
+        ctx.strokeStyle = 'rgba(210,180,134,.26)'
+        ctx.lineWidth = Math.max(1, unit * .0014)
+        ctx.stroke()
+        ctx.restore()
+        tiles.push({photo, x: cx - halfW, y: cy - halfH, w: halfW * 2, h: halfH * 2})
+      }
+    }
+  }
+  ctx.restore()
+  paintSlip(ctx, w, h, source.title.trim(), source.subtitle.trim())
+  return tiles
+}
+
+/* ── 방사형 만다라 ── */
+function drawMandala(ctx, w, h, ordered, source) {
+  const unit = Math.min(w, h)
+  const cx = w / 2
+  const cy = h / 2
+  ctx.save()
+  const bg = ctx.createRadialGradient(cx, cy, unit * .03, cx, cy, Math.max(w, h) * .72)
+  bg.addColorStop(0, '#2C2218')
+  bg.addColorStop(.5, '#17120D')
+  bg.addColorStop(1, '#0A0806')
+  ctx.fillStyle = bg
+  ctx.fillRect(0, 0, w, h)
+  const tiles = []
+  const count = ordered.length
+  if (count) {
+    const lead = ordered[0]
+    const rest = ordered.slice(1)
+    const r0 = unit * (rest.length <= 3 ? .21 : rest.length <= 8 ? .18 : .15)
+    circlePath(ctx, cx, cy, r0 * 1.045)
+    ctx.fillStyle = 'rgba(210,180,134,.26)'
+    ctx.fill()
+    clipFill(ctx, lead, cx - r0, cy - r0, r0 * 2, r0 * 2, c => { c.arc(cx, cy, r0, 0, Math.PI * 2) })
+    tiles.push({photo: lead, x: cx - r0, y: cy - r0, w: r0 * 2, h: r0 * 2})
+    if (rest.length) {
+      const maxR = Math.min(w, h) * .5 - unit * .018
+      let rad = Math.sqrt(Math.max(1, maxR * maxR - Math.pow(r0 * 1.75, 2)) / rest.length) * .86
+      let rings = []
+      for (let attempt = 0; attempt < 8; attempt++) {
+        rings = []
+        const step = Math.max(unit * .02, rad * 2.18)
+        for (let orbit = r0 * 1.75; orbit <= maxR + .5; orbit += step) {
+          const cap = Math.max(3, Math.floor(2 * Math.PI * orbit / (rad * 2.15)))
+          rings.push({orbit, cap})
+        }
+        const totalCap = rings.reduce((sum, ring) => sum + ring.cap, 0)
+        if (totalCap >= rest.length && (rings.length >= 2 || rest.length <= 7)) break
+        rad *= .84
+      }
+      const totalCap = Math.max(1, rings.reduce((sum, ring) => sum + ring.cap, 0))
+      ctx.strokeStyle = 'rgba(210,180,134,.12)'
+      ctx.lineWidth = Math.max(1, unit * .0008)
+      rings.forEach(ring => {
+        circlePath(ctx, cx, cy, ring.orbit)
+        ctx.stroke()
+      })
+      let index = 0
+      rings.forEach((ring, ringIndex) => {
+        const share = ringIndex === rings.length - 1
+          ? rest.length - index
+          : Math.round(rest.length * ring.cap / totalCap)
+        const n = Math.max(0, Math.min(ring.cap, share, rest.length - index))
+        if (!n) return
+        const rr = Math.min(rad, ring.orbit * Math.sin(Math.PI / Math.max(2, n)) * .92)
+        for (let j = 0; j < n; j++) {
+          const angle = -Math.PI / 2 + (j + .5) * Math.PI * 2 / n
+          const px = cx + Math.cos(angle) * ring.orbit
+          const py = cy + Math.sin(angle) * ring.orbit
+          const photo = rest[index++]
+          clipFill(ctx, photo, px - rr, py - rr, rr * 2, rr * 2, c => { c.arc(px, py, rr, 0, Math.PI * 2) })
+          tiles.push({photo, x: px - rr, y: py - rr, w: rr * 2, h: rr * 2})
+        }
+      })
+    }
+  }
+  ctx.restore()
+  paintSlip(ctx, w, h, source.title.trim(), source.subtitle.trim())
+  return tiles
+}
+
+/* ── 타임라인 ── */
+function drawTimeline(ctx, w, h, ordered, source) {
+  const unit = Math.min(w, h)
+  ctx.save()
+  const paper = ctx.createLinearGradient(0, 0, 0, h)
+  paper.addColorStop(0, '#F3EDE0')
+  paper.addColorStop(1, '#E5DCCA')
+  ctx.fillStyle = paper
+  ctx.fillRect(0, 0, w, h)
+  const tiles = []
+  const count = ordered.length
+  const top = unit * .075
+  const bottom = h - unit * .075
+  const axisX = w * .5
+  const line = Math.max(1, unit * .0012)
+  ctx.strokeStyle = 'rgba(58,48,34,.35)'
+  ctx.lineWidth = line
+  ctx.beginPath()
+  ctx.moveTo(axisX, top - unit * .02)
+  ctx.lineTo(axisX, bottom + unit * .02)
+  ctx.stroke()
+  if (count) {
+    const wide = count > 8
+    const perSide = wide ? 2 : 1
+    const rows = Math.max(1, Math.ceil(count / (perSide * 2)))
+    const rowH = (bottom - top) / rows
+    const offAxis = unit * .038
+    const sideSpace = axisX - unit * .05
+    const photoW = wide
+      ? Math.max(6, Math.min(sideSpace / 2 - unit * .012, rowH * 1.5))
+      : Math.max(6, Math.min(w * .34, rowH * 1.5))
+    const photoH = Math.max(4, rowH * .86)
+    const slotGap = unit * .008
+    let index = 0
+    for (let row = 0; row < rows && index < count; row++) {
+      const cy = top + (row + .5) * rowH
+      const left = []
+      const right = []
+      for (let j = 0; j < perSide && index < count; j++) left.push(ordered[index++])
+      for (let j = 0; j < perSide && index < count; j++) right.push(ordered[index++])
+      const lead = row % 2 === 0 ? 'right' : 'left'
+      circlePath(ctx, axisX, cy, Math.max(1.5, unit * .0055))
+      ctx.fillStyle = '#8C6E42'
+      ctx.fill()
+      const place = (group, side) => {
+        group.forEach((photo, slot) => {
+          const y = cy - photoH / 2
+          const x = side === 'left'
+            ? axisX - offAxis - (group.length - slot) * (photoW + slotGap) + slotGap
+            : axisX + offAxis + slot * (photoW + slotGap)
+          fillPhoto(ctx, photo, x, y, photoW, photoH)
+          ctx.strokeStyle = 'rgba(58,48,34,.22)'
+          ctx.lineWidth = line
+          ctx.strokeRect(x + .5, y + .5, Math.max(1, photoW - 1), Math.max(1, photoH - 1))
+          const near = side === 'left' ? x + photoW : x
+          ctx.strokeStyle = 'rgba(58,48,34,.30)'
+          ctx.beginPath()
+          ctx.moveTo(near, cy)
+          ctx.lineTo(side === 'left' ? axisX - unit * .012 : axisX + unit * .012, cy)
+          ctx.stroke()
+          tiles.push({photo, x, y, w: photoW, h: photoH})
+        })
+      }
+      if (lead === 'left') {
+        place(left, 'left')
+        place(right, 'right')
+      } else {
+        place(right, 'right')
+        place(left, 'left')
+      }
+    }
+    if (source.title.trim() || source.subtitle.trim()) {
+      ctx.textAlign = 'left'
+      ctx.textBaseline = 'alphabetic'
+      ctx.fillStyle = 'rgba(58,48,34,.66)'
+      if (source.title.trim()) {
+        ctx.font = `500 ${Math.round(unit * .021)}px ${serifStack}`
+        ctx.fillText(source.title.trim(), unit * .045, unit * .05, w * .6)
+      }
+      if (source.subtitle.trim()) {
+        ctx.font = `500 ${Math.round(unit * .014)}px ${serifStack}`
+        ctx.fillStyle = 'rgba(58,48,34,.5)'
+        ctx.fillText(source.subtitle.trim(), unit * .045, unit * .05 + unit * .026, w * .6)
+      }
+    }
+  }
+  ctx.restore()
+  return tiles
+}
+
+const specialLayouts = {
+  exhibition: drawExhibition,
+  contactsheet: drawContactSheet,
+  frontpage: drawFrontpage,
+  triptych: drawTriptych,
+  spread: drawSpread,
+  polaroid: drawPolaroid,
+  filmstrip: drawFilmstrip,
+  stamp: drawStamp,
+  fandeck: drawFandeck,
+  diagonal: drawDiagonal,
+  golden: drawGolden,
+  honeycomb: drawHoneycomb,
+  diamond: drawDiamond,
+  mandala: drawMandala,
+  timeline: drawTimeline
+}
+
 function mask(ctx, w, h) {
   const radius = Math.min(w, h) * .44
   ctx.save()
@@ -407,10 +1335,10 @@ function draw(canvas, maxSide, composition) {
     : photos
   const gap = Number(element('gap').value) * unit / 1080
   const shade = element('shadow').checked
-  if (mode === 'exhibition' || mode === 'contactsheet') {
-    const poster = mode === 'exhibition' ? drawExhibition(ctx, w, h, ordered, { title, subtitle, gap })
-      : drawContactSheet(ctx, w, h, ordered, { title, subtitle })
-    if (canvas === preview) previewTiles = poster
+  const special = specialLayouts[mode]
+  if (special) {
+    const painted = special(ctx, w, h, ordered, { title, subtitle, gap })
+    if (canvas === preview) previewTiles = painted
     return
   }
   ctx.save()

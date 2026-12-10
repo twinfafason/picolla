@@ -389,16 +389,15 @@ dialog .quiet:hover:enabled{color:var(--gold)}
   border-bottom:1px solid rgba(210,180,134,.34);transition:color .3s,border-color .3s,transform .4s cubic-bezier(.2,.7,.2,1)}
 .use-go:hover:enabled{color:var(--ivory);border-color:rgba(242,236,225,.6);transform:translateX(3px)}
 
-/* 구도 열한 가지 */
+/* 구도 스물네 가지 */
 .layouts{padding-top:clamp(20px,5vh,56px)}
 .layouts>header{display:flex;align-items:flex-end;justify-content:space-between;gap:2rem;flex-wrap:wrap;
   max-width:1280px;margin:0 auto clamp(22px,4vh,42px);padding:clamp(30px,5vh,52px) clamp(20px,5vw,64px) 0;border-top:1px solid var(--line-soft)}
 .layouts h2{font-family:var(--serif);font-weight:400;font-size:clamp(1.5rem,2.7vw,2.25rem);letter-spacing:-.045em;color:var(--ivory)}
 .layouts header p{font-size:.9rem;color:var(--muted);padding-bottom:.25rem}
-.strip{display:flex;gap:clamp(14px,1.6vw,26px);overflow-x:auto;overscroll-behavior-x:contain;
-  -webkit-overflow-scrolling:touch;scroll-snap-type:x proximity;scrollbar-width:thin;
-  padding:2px clamp(20px,5vw,64px) 20px;margin:0;list-style:none}
-.strip li{flex:0 0 clamp(196px,22vw,286px);scroll-snap-align:start}
+.strip{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:clamp(18px,2.2vw,30px) clamp(10px,1.2vw,20px);
+  margin:0;padding:2px clamp(20px,5vw,64px) 20px;list-style:none;scroll-padding-inline:clamp(20px,5vw,64px)}
+.strip li{min-width:0;scroll-snap-align:start}
 .strip button{display:block;width:100%;border:0;border-radius:0;padding:0;background:none;text-align:left}
 .strip img{display:block;width:100%;height:auto;aspect-ratio:4/3;object-fit:cover;filter:brightness(.9) saturate(.96);
   transition:filter .45s,transform .5s cubic-bezier(.2,.7,.2,1)}
@@ -492,6 +491,9 @@ dialog .quiet:hover:enabled{color:var(--gold)}
   .use{grid-template-columns:minmax(0,1.25fr) minmax(0,.75fr);gap:clamp(16px,3vw,32px)}
   .use--flip{grid-template-columns:minmax(0,.8fr) minmax(0,1.2fr)}
 }
+@media(max-width:1100px){
+  .strip{grid-template-columns:repeat(4,minmax(0,1fr))}
+}
 @media(max-width:700px){
   .band{grid-template-columns:1fr;margin-top:36px}
   .band p{flex-direction:row;align-items:baseline;gap:.8rem;border-left:0;border-top:1px solid var(--line-soft);padding:20px clamp(18px,5vw,24px)}
@@ -504,7 +506,9 @@ dialog .quiet:hover:enabled{color:var(--gold)}
   .use-art img{box-shadow:0 26px 54px -34px #000}
   .use h3{font-size:clamp(1.22rem,5.4vw,1.6rem)}
   .layouts>header{align-items:flex-start;flex-direction:column;gap:.5rem;padding-top:34px}
-  .strip li{flex:0 0 62vw}
+  .strip{display:grid;grid-auto-flow:column;grid-template-columns:none;grid-template-rows:repeat(2,auto);
+    grid-auto-columns:clamp(132px,40vw,196px);gap:14px 10px;overflow-x:auto;overscroll-behavior-x:contain;
+    -webkit-overflow-scrolling:touch;scroll-snap-type:x proximity;scrollbar-width:thin;padding-bottom:16px}
   .gallery-grid{columns:2;column-gap:14px}
   .gallery-item{margin-bottom:18px}
   .gallery-item strong{font-size:.92rem}
