@@ -1,0 +1,32 @@
+{
+  "id": "/",
+  "name": "PICOLLA",
+  "short_name": "PICOLLA",
+  "description": "사진 폴더 하나로, 한 장의 화보. 수백 장의 사진을 한 장의 콜라주로 담습니다.",
+  "lang": "ko",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#0F0D0B",
+  "theme_color": "#0F0D0B",
+  "icons": [
+    {
+      "src": "/icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/icons/maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}
