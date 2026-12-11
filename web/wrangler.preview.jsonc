@@ -1,3 +1,4 @@
+// PR previews run with root directory "web" — wrangler config is read from web/.
 {
   "name": "picolla-ux-review",
   "main": "./src/preview.js",
