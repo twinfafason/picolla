@@ -15,15 +15,16 @@
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,300;0,400;0,500;0,600;1,300;1,400&family=Noto+Serif+KR:wght@200;300;400;500;600&display=swap">
-<link rel="stylesheet" href="style.css?v=37">
+<link rel="stylesheet" href="style.css?v=38">
+<script src="i18n.js?v=1" defer></script>
 <script src="photo-engine.js?v=2" defer></script>
-<script src="app.js?v=34" defer></script>
-<script src="workspace.js?v=3" defer></script>
-<script src="showcase.js?v=4" defer></script>
+<script src="app.js?v=35" defer></script>
+<script src="workspace.js?v=4" defer></script>
+<script src="showcase.js?v=5" defer></script>
 <script src="hero.js?v=7" defer></script></head>
 <body data-view="welcome">
 <header class="mast"><button id="home" class="brand" aria-label="PICOLLA 홈으로">PICOLLA</button>
-<nav aria-label="작업 메뉴"><button id="new-project" class="mast-new" hidden>새로 시작</button><button id="open-folder" class="mast-open">사진 열기</button></nav></header>
+<nav aria-label="작업 메뉴"><button id="new-project" class="mast-new" hidden>새로 시작</button><button id="open-folder" class="mast-open">사진 열기</button><div class="lang-switch" role="group" aria-label="언어"><button type="button" class="lang-opt" data-set-lang="ko" aria-pressed="true" aria-label="한국어">KO</button><span class="lang-div" aria-hidden="true">/</span><button type="button" class="lang-opt" data-set-lang="en" aria-pressed="false" aria-label="English">EN</button></div></nav></header>
 <main id="stage">
 <section id="welcome">
 
@@ -41,6 +42,7 @@
 <a class="pickle-link" href="#faq-title">자주 묻는 질문</a>
 </div>
 <div class="pickle-right">
+<div class="lang-switch" role="group" aria-label="언어"><button type="button" class="lang-opt" data-set-lang="ko" aria-pressed="true" aria-label="한국어">KO</button><span class="lang-div" aria-hidden="true">/</span><button type="button" class="lang-opt" data-set-lang="en" aria-pressed="false" aria-label="English">EN</button></div>
 <button class="pickle-menu" id="hero-menu" type="button" aria-label="둘러보기 메뉴 열기" aria-expanded="false" aria-controls="hero-menu-panel"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
 <div class="pickle-menu-panel" id="hero-menu-panel" hidden>
 <a class="pickle-link" href="#uses">콜라주 예시</a>
@@ -186,7 +188,7 @@
 <li><strong>확인한 뒤 함께 감상해요</strong><span>보내주신 작품은 운영자가 확인한 후 갤러리에 공개합니다.</span></li>
 </ul>
 </header>
-<div class="gallery-grid" id="gallery-grid"></div>
+<div class="gallery-grid" id="gallery-grid" data-no-i18n></div>
 <p class="gallery-empty" id="gallery-empty" role="status" hidden>아직 첫 작품을 기다리고 있어요. 멋진 결과도, 소박한 기록도 환영합니다.</p>
 <button class="secondary" id="gallery-retry" hidden>다시 불러오기</button>
 <button class="outline" id="share-open">내 완성작 소개하기 <span aria-hidden="true">→</span></button>
@@ -209,7 +211,7 @@
 <button type="submit" class="linkish">남기기</button>
 </form>
 <p class="note-status" id="note-status" role="status"></p>
-<ul class="note-list" id="note-list"></ul>
+<ul class="note-list" id="note-list" data-no-i18n></ul>
 </div>
 </section>
 
@@ -261,7 +263,7 @@
 
 <section id="editor" hidden aria-label="콜라주 편집">
 <div class="edit-bar">
-<div class="editor-heading"><h1 class="project-name" id="editor-title" tabindex="-1"></h1><span id="editor-count">사진 0장</span></div>
+<div class="editor-heading"><h1 class="project-name" id="editor-title" tabindex="-1" data-no-i18n></h1><span id="editor-count">사진 0장</span></div>
 <div class="editor-actions"><button id="open-layouts" class="secondary">구도 30개 보기</button><div id="savebar"><select id="format" aria-label="저장 형식"><option value="jpeg">JPEG</option><option value="png">PNG</option></select><button class="primary" id="save" disabled>이미지 저장</button></div></div>
 </div>
 <p id="import-result" role="status" hidden></p>
@@ -271,7 +273,7 @@
 <p id="layout-summary" class="layout-summary"></p>
 <p id="save-status" role="status"></p>
 <div class="desk"><div class="workmat"><canvas id="preview" aria-label="콜라주 미리보기. 사진을 누르면 위치를 조절할 수 있습니다." hidden></canvas><div class="loupe" id="loupe" hidden aria-hidden="true"><canvas id="loupe-view" width="420" height="420"></canvas><span class="loupe-label" id="loupe-label"></span></div></div>
-<aside class="inspector"><div class="inspector-head"><h2>작품 설정</h2><div><button class="history" id="undo" aria-label="설정 실행 취소" title="설정 실행 취소" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/></svg></button><button class="history" id="redo" aria-label="설정 다시 실행" title="설정 다시 실행" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/></svg></button></div></div><div id="photo-tools" hidden><strong id="photo-name"></strong>
+<aside class="inspector"><div class="inspector-head"><h2>작품 설정</h2><div><button class="history" id="undo" aria-label="설정 실행 취소" title="설정 실행 취소" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/></svg></button><button class="history" id="redo" aria-label="설정 다시 실행" title="설정 다시 실행" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/></svg></button></div></div><div id="photo-tools" hidden><strong id="photo-name" data-no-i18n></strong>
 <label>가로 위치<input type="range" id="crop-x" min="0" max="100" value="50"></label>
 <label>세로 위치<input type="range" id="crop-y" min="0" max="100" value="50"></label>
 <button id="make-lead">대표 사진으로 쓰기</button><button id="uncrop">사진 전체 담기</button><button id="remove-photo">작품에서 빼기</button><button id="close-tools" class="quiet">닫기</button></div>

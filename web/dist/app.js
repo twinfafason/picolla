@@ -1,4 +1,12 @@
 const element = id => document.getElementById(id)
+/* Language: the Korean source string, with values for its {placeholders}.
+   i18n.js holds the English copy; the node tests run without it, so Korean
+   comes back unchanged there. */
+const L = (source, vars) => typeof window !== 'undefined' && window.PicollaLang
+  ? window.PicollaLang.text(source, vars)
+  : vars
+    ? source.replace(/\{(\w+)\}/g, (whole, key) => (vars[key] != null ? String(vars[key]) : whole))
+    : source
 const photos = []
 let backgroundMode = 'color'
 const preview = element('preview')
@@ -587,7 +595,7 @@ function drawExhibition(ctx, w, h, ordered, source) {
   ctx.strokeRect(win.x - ring * 2.5, win.y - ring * 2.5, win.w + ring * 5, win.h + ring * 5)
   ctx.strokeStyle = 'rgba(44,39,31,.28)'
   ctx.strokeRect(unit * .0175 + line / 2, unit * .0175 + line / 2, w - unit * .035 - line, h - unit * .035 - line)
-  const caption = source.titleStyle === 'none' ? '' : (source.title || projectName || '나의 콜라주').trim()
+  const caption = source.titleStyle === 'none' ? '' : (source.title || projectName || L(exampleProject ? '예시 콜라주' : '나의 콜라주')).trim()
   const meta = source.titleStyle === 'none' ? '' : (source.subtitle.trim() || ordered.length + (ordered.length === 1 ? ' MOMENT' : ' MOMENTS')).toUpperCase()
   const cx = w / 2
   const titleY = win.y + win.h + foot * .50
@@ -765,8 +773,8 @@ function drawFrontpage(ctx,w,h,ordered,source) {
   ctx.fillText(source.titleStyle === 'none' ? '' : source.title.trim() || 'PICOLLA',w/2,m+unit*.03,w-m*2)
   ctx.fillRect(m,m+unit*.075,w-m*2,Math.max(1,unit*.0018))
   ctx.font=`500 ${unit*.014}px ${monoStack}`;ctx.textAlign='left'
-  ctx.fillText(source.titleStyle === 'none' ? '' : source.subtitle.trim() || '우리의 순간을 기록하다',m,m+unit*.10,w*.7)
-  ctx.textAlign='right';ctx.fillText(source.titleStyle === 'none' ? '' : `${ordered.length}장`,w-m,m+unit*.10)
+  ctx.fillText(source.titleStyle === 'none' ? '' : source.subtitle.trim() || L('우리의 순간을 기록하다'),m,m+unit*.10,w*.7)
+  ctx.textAlign='right';ctx.fillText(source.titleStyle === 'none' ? '' : L('{n}장',{n:ordered.length}),w-m,m+unit*.10)
   const top=m+unit*.13,bottom=h-m,tiles=[]
   if(!ordered.length){ctx.restore();return tiles}
   if(ordered.length<=3){
@@ -1881,7 +1889,7 @@ function drawTimeline(ctx,w,h,ordered,source) {
   const groups=[]
   for(const entry of dated){
     const d=entry.stamp?.date
-    const key=d ? `${d.getFullYear()}.${String(d.getMonth()+1).padStart(2,'0')}` : '날짜 없음'
+    const key=d ? `${d.getFullYear()}.${String(d.getMonth()+1).padStart(2,'0')}` : L('날짜 없음')
     let group=groups[groups.length-1]
     if(!group || group.key!==key){group={key,photos:[]};groups.push(group)}
     group.photos.push(entry.photo)
@@ -1889,10 +1897,10 @@ function drawTimeline(ctx,w,h,ordered,source) {
   const fallback=dated.filter(e=>e.stamp?.source==='파일 날짜').length
   ctx.fillStyle='#3B342A';ctx.textAlign='left';ctx.textBaseline='middle'
   ctx.font=`500 ${unit*.029}px ${serifStack}`
-  ctx.fillText(source.titleStyle === 'none' ? '' : source.title.trim() || '시간을 따라 모은 순간',margin,margin+unit*.018,w-margin*2)
+  ctx.fillText(source.titleStyle === 'none' ? '' : source.title.trim() || L('시간을 따라 모은 순간'),margin,margin+unit*.018,w-margin*2)
   ctx.font=`400 ${unit*.013}px system-ui`
   ctx.fillStyle='#786E60'
-  ctx.fillText(source.titleStyle === 'none' ? '' : source.subtitle.trim() || (fallback ? `월별 기록 · 파일 날짜로 정리한 사진 ${fallback}장` : '촬영일로 정리한 월별 기록'),margin,margin+unit*.055,w-margin*2)
+  ctx.fillText(source.titleStyle === 'none' ? '' : source.subtitle.trim() || (fallback ? L('월별 기록 · 파일 날짜로 정리한 사진 {n}장',{n:fallback}) : L('촬영일로 정리한 월별 기록')),margin,margin+unit*.055,w-margin*2)
   const y=margin+unit*.085,areaH=h-y-margin,tiles=[]
   if(groups.length){
     const regions=squarify(groups.map(group=>({photo:group,weight:Math.max(2,group.photos.length)})),margin,y,w-margin*2,areaH)
@@ -1903,7 +1911,7 @@ function drawTimeline(ctx,w,h,ordered,source) {
       ctx.fillStyle='#E7DECE';ctx.fillRect(region.x+pad,region.y+pad,region.w-pad*2,region.h-pad*2)
       ctx.fillStyle='#5B4B37';ctx.textAlign='left';ctx.textBaseline='middle'
       ctx.font=`600 ${Math.min(unit*.014,labelH*.58)}px system-ui`
-      ctx.fillText(`${group.key} · ${group.photos.length}장`,region.x+pad*2,region.y+pad+labelH*.5,region.w-pad*4)
+      ctx.fillText(`${group.key} · ${L('{n}장',{n:group.photos.length})}`,region.x+pad*2,region.y+pad+labelH*.5,region.w-pad*4)
       const area={x:region.x+pad*2,y:region.y+pad+labelH,w:region.w-pad*4,h:region.h-pad*3-labelH}
       const boxes=justified(group.photos,area.w,area.h,false).map(t=>({...t,x:t.x+area.x,y:t.y+area.y}))
       paintTiles(ctx,boxes,Math.min(source.gap/2,unit*.0025));tiles.push(...boxes)
@@ -2341,21 +2349,21 @@ function refresh() {
   element('editor').hidden = view !== 'editor'
   element('library').hidden = !hasPhotos || view === 'welcome'
   element('resume').hidden = !hasPhotos
-  document.querySelectorAll('.project-name').forEach(node => { node.textContent = projectName || '나의 콜라주' })
-  element('open-folder').textContent = '사진 열기'
-  element('add').textContent = '사진 추가'
+  document.querySelectorAll('.project-name').forEach(node => { node.textContent = projectName || L(exampleProject ? '예시 콜라주' : '나의 콜라주') })
+  element('open-folder').textContent = L('사진 열기')
+  element('add').textContent = L('사진 추가')
   preview.hidden = !hasPhotos
   element('gap-value').value = element('gap').value
   syncTiles()
   element('save').disabled = !hasPhotos || loading || exporting
-  element('count').textContent = '사진 ' + photos.length + '장'
-  if (element('editor-count')) element('editor-count').textContent = photos.length + ' / 500장'
+  element('count').textContent = L('사진 {n}장', { n: photos.length })
+  if (element('editor-count')) element('editor-count').textContent = L('{n} / 500장', { n: photos.length })
   if (element('new-project')) element('new-project').hidden = !hasPhotos
   element('shapes').hidden = element('layout').value !== 'shape'
   element('letters').hidden = element('shapes').hidden || element('shape').value !== 'letter'
   const current = compositions.find(item => item.mode === element('layout').value)
-  if (element('layout-summary')) element('layout-summary').textContent = (current?.name || '') + ' · 사진 ' + photos.length + '장'
-  if (element('open-layouts')) element('open-layouts').textContent = '구도 바꾸기 · ' + compositions.length + '개'
+  if (element('layout-summary')) element('layout-summary').textContent = (current ? L(current.name) : '') + ' · ' + L('사진 {n}장', { n: photos.length })
+  if (element('open-layouts')) element('open-layouts').textContent = L('구도 바꾸기 · {n}개', { n: compositions.length })
   if (element('backdrop')) {
     const themed = Boolean(specialLayouts[element('layout').value])
     element('backdrop').value = themed ? 'theme' : (studioOf(backgroundMode) || backgroundMode)
@@ -2363,15 +2371,15 @@ function refresh() {
     element('backdrop-theme').hidden = !themed
     element('backdrop-note').hidden = !themed
     element('backdrop-note').textContent = element('layout').value.startsWith('frame-')
-      ? '이 구도는 전용 액자를 사용합니다. 아래에서 액자 안쪽 색을 바꿀 수 있어요.'
-      : '이 구도는 고유의 종이·필름·스튜디오 배경을 사용합니다.'
+      ? L('이 구도는 전용 액자를 사용합니다. 아래에서 액자 안쪽 색을 바꿀 수 있어요.')
+      : L('이 구도는 고유의 종이·필름·스튜디오 배경을 사용합니다.')
     element('swatches').hidden = themed && !element('layout').value.startsWith('frame-')
   }
   const studioKeyNow = studioOf(backgroundMode)
   if (element('backdrop-current')) {
     element('backdrop-current').textContent = studioKeyNow
-      ? `지금: ${STUDIO_BACKDROPS[studioKeyNow].label} — 가운데 조명이 있는 스튜디오 배경`
-      : backgroundMode === 'transparent' ? '지금: 투명 (PNG로 저장할 때만)' : `지금: 단색 ${element('color').value}`
+      ? L('지금: {name} — 가운데 조명이 있는 스튜디오 배경', { name: L(STUDIO_BACKDROPS[studioKeyNow].label) })
+      : backgroundMode === 'transparent' ? L('지금: 투명 (PNG로 저장할 때만)') : L('지금: 단색 {color}', { color: element('color').value })
   }
   const workmat = document.querySelector('.workmat')
   if (workmat) {
@@ -2428,7 +2436,7 @@ function openLayoutChooser() {
     button.type = 'button'
     button.className = 'layout-filter'
     const count = group === '전체' ? compositions.length : compositions.filter(item => item.group === group).length
-    button.textContent = group + ' ' + count
+    button.textContent = L(group) + ' ' + count
     button.setAttribute('aria-pressed', String(layoutFilter === group))
     button.onclick = () => { layoutFilter = group; openLayoutChooser() }
     filters.append(button)
@@ -2438,15 +2446,15 @@ function openLayoutChooser() {
     const button = document.createElement('button')
     button.className = 'layout-card'
     button.type = 'button'
-    button.setAttribute('aria-label', composition.name + ' 구도 선택')
+    button.setAttribute('aria-label', L('{name} 구도 선택', { name: L(composition.name) }))
     button.setAttribute('aria-pressed', String(element('layout').value === composition.mode))
     const art = document.createElement('canvas')
     art.setAttribute('aria-hidden', 'true')
     art.dataset.mode = composition.mode
     const name = document.createElement('strong')
-    name.textContent = composition.name
+    name.textContent = L(composition.name)
     const note = document.createElement('small')
-    note.textContent = composition.note
+    note.textContent = L(composition.note)
     button.append(art, name, note)
     button.onclick = () => {
       element('layout').value = composition.mode
@@ -2484,7 +2492,7 @@ function selectPhoto(photo) {
   element('crop-x').value = Math.round((photo.cropX ?? photo.analysis?.focalX ?? .5) * 100)
   element('crop-y').value = Math.round((photo.cropY ?? photo.analysis?.focalY ?? .5) * 100)
   element('uncrop').setAttribute('aria-pressed', String(Boolean(photo.whole)))
-  element('uncrop').textContent = photo.whole ? '칸에 꽉 채우기 (일부 잘림)' : '사진 전체 담기'
+  element('uncrop').textContent = photo.whole ? L('칸에 꽉 채우기 (일부 잘림)') : L('사진 전체 담기')
   const tile = previewTiles.find(item => item.photo === photo)
   if (tile) {
     const gap = Number(element('gap').value) * Math.min(preview.width,preview.height) / 1080
@@ -2687,20 +2695,20 @@ element('remove-photo').onclick = () => {
   selectPhoto(undefined)
   showPhotos()
   refresh()
-  showStatus('사진 한 장을 작품에서 뺐습니다.')
+  showStatus(L('사진 한 장을 작품에서 뺐습니다.'))
   element('restore-photo').hidden = false
   element('restore-photo').focus()
 }
 element('restore-photo').onclick = () => {
   if (!lastRemoved) return
-  if (photos.length >= 500) { showStatus('한 작품에는 최대 500장까지 담을 수 있어요.'); return }
+  if (photos.length >= 500) { showStatus(L('한 작품에는 최대 500장까지 담을 수 있어요.')); return }
   photos.splice(lastRemoved.index, 0, lastRemoved.photo)
   lastRemoved = undefined
   element('restore-photo').hidden = true
   if (view === 'welcome') view = 'editor'
   showPhotos()
   refresh()
-  showStatus('사진을 다시 담았습니다.')
+  showStatus(L('사진을 다시 담았습니다.'))
 }
 function showPhotos() {
   const list = element('photos')
@@ -2708,7 +2716,7 @@ function showPhotos() {
   for (const photo of photos) {
     const li = document.createElement('li')
     const button = document.createElement('button')
-    button.setAttribute('aria-label', photo.file.name + ' 편집')
+    button.setAttribute('aria-label', L('{file} 편집', { file: photo.file.name }))
     button.setAttribute('aria-pressed', String(photo === selectedPhoto))
     const img = new Image()
     img.loading = 'lazy'
@@ -2788,8 +2796,8 @@ function showFolders(folders) {
     const subfolders = [...counts].filter(([path]) => path)
     const nested = subfolders.reduce((total, [, count]) => total + count, 0)
     const text = nested
-      ? `${name} · ${root.toLocaleString('ko-KR')}장 · 하위 ${nested.toLocaleString('ko-KR')}장`
-      : `${name} · ${root.toLocaleString('ko-KR')}장`
+      ? L('{name} · {n}장 · 하위 {nested}장', { name, n: root.toLocaleString('ko-KR'), nested: nested.toLocaleString('ko-KR') })
+      : L('{name} · {n}장', { name, n: root.toLocaleString('ko-KR') })
     if (!subfolders.length) {
       const line = document.createElement('p')
       line.textContent = text
@@ -2803,7 +2811,7 @@ function showFolders(folders) {
     const list = document.createElement('ul')
     for (const [path, count] of subfolders.sort(([a], [b]) => a.localeCompare(b, 'ko'))) {
       const entry = document.createElement('li')
-      entry.textContent = `${path} · ${count.toLocaleString('ko-KR')}장`
+      entry.textContent = L('{path} · {n}장', { path, n: count.toLocaleString('ko-KR') })
       list.append(entry)
     }
     group.append(list)
@@ -2828,6 +2836,13 @@ async function* scanDroppedFolder(directory, path = '') {
 
 // Import is a transaction: the current work stays intact until a new batch is ready.
 const MAX_PHOTOS = 500
+/* The import/export block is also exercised on its own by the test harness, so
+   it carries its own translator instead of relying on the one at the top. */
+const tr = (source, vars) => typeof window !== 'undefined' && window.PicollaLang
+  ? window.PicollaLang.text(source, vars)
+  : vars
+    ? source.replace(/\{(\w+)\}/g, (whole, key) => (vars[key] != null ? String(vars[key]) : whole))
+    : source
 const fileReadTimeout = 90000
 const decodeTimeout = 45000
 let activeImport = null
@@ -2873,10 +2888,10 @@ function setImportProgress(run, heading, detail, done, total) {
   if (Number.isFinite(total) && total > 0) {
     meter.max = total
     meter.value = done
-    element('import-count').textContent = `${done.toLocaleString('ko-KR')} / ${total.toLocaleString('ko-KR')}장 확인${run.failed ? ` · ${run.failed}장 읽기 실패` : ''}`
+    element('import-count').textContent = tr('{n} / {total}장 확인', { n: done.toLocaleString('ko-KR'), total: total.toLocaleString('ko-KR') }) + (run.failed ? ' · ' + tr('{n}장 읽기 실패', { n: run.failed }) : '')
   } else {
     meter.removeAttribute('value')
-    element('import-count').textContent = total === 0 ? '열 수 있는 사진을 찾는 중' : '준비 중 · 아직 진행률을 알 수 없습니다'
+    element('import-count').textContent = total === 0 ? tr('열 수 있는 사진을 찾는 중') : tr('준비 중 · 아직 진행률을 알 수 없습니다')
   }
 }
 function beginImport(mode = 'replace', phase = 'loading') {
@@ -2885,14 +2900,14 @@ function beginImport(mode = 'replace', phase = 'loading') {
   activeImport = run
   window.picollaWorkspace?.stopAnalysis()
   loading = true
-  element('cancel-import').textContent = '불러오기 취소'
+  element('cancel-import').textContent = tr('불러오기 취소')
   const elapsed = () => {
-    if (activeImport === run) element('import-elapsed').textContent = `${Math.floor((Date.now() - run.started) / 1000)}초 경과`
+    if (activeImport === run) element('import-elapsed').textContent = tr('{n}초 경과', { n: Math.floor((Date.now() - run.started) / 1000) })
   }
   elapsed()
   run.timer = setInterval(elapsed, 1000)
-  setImportProgress(run, phase === 'selecting' ? '사진 선택을 기다리고 있어요' : '사진을 준비하고 있어요',
-    phase === 'selecting' ? '사진이나 폴더를 선택해 주세요. iCloud 사진은 기기에 내려받는 시간이 필요할 수 있어요.' : '기존 작업은 새 사진이 준비될 때까지 그대로 유지합니다.')
+  setImportProgress(run, phase === 'selecting' ? tr('사진 선택을 기다리고 있어요') : tr('사진을 준비하고 있어요'),
+    phase === 'selecting' ? tr('사진이나 폴더를 선택해 주세요. iCloud 사진은 기기에 내려받는 시간이 필요할 수 있어요.') : tr('기존 작업은 새 사진이 준비될 때까지 그대로 유지합니다.'))
   if (!element('import-progress').open) element('import-progress').showModal()
   refresh()
   return run
@@ -2916,7 +2931,7 @@ function cancelImport() {
   run.loaded.forEach(releasePhoto)
   run.loaded.length = 0
   finishImport(run)
-  showStatus('불러오기를 취소했습니다. 기존 작업은 그대로입니다.')
+  showStatus(tr('불러오기를 취소했습니다. 기존 작업은 그대로입니다.'))
 }
 element('cancel-import').onclick = cancelImport
 element('import-progress').addEventListener('cancel', event => { event.preventDefault(); cancelImport() })
@@ -2948,7 +2963,7 @@ function clearProject() {
   element('files').value = ''
   element('directory').value = ''
   refresh()
-  showStatus('사진을 모두 비웠습니다. 새로운 사진으로 시작하세요.')
+  showStatus(tr('사진을 모두 비웠습니다. 새로운 사진으로 시작하세요.'))
 }
 function reportImportResult(text, attention = false) {
   showStatus(text)
@@ -2975,7 +2990,7 @@ async function addPhotos(files, folders = [], sample = false, options = {}) {
   const entries = []
   const known = new Set(run.mode === 'append' ? photos.map(photo => imageSignature(photo.file)) : [])
   try {
-    setImportProgress(run, '사진 목록을 확인하고 있어요', '클라우드 파일을 기다리는 동안에는 진행률 대신 경과 시간을 보여 드립니다.')
+    setImportProgress(run, tr('사진 목록을 확인하고 있어요'), tr('클라우드 파일을 기다리는 동안에는 진행률 대신 경과 시간을 보여 드립니다.'))
     for (const file of Array.from(files || []).filter(isImage)) entries.push({ read: () => file, knownFile: file })
     for (const folder of folders) {
       folder.counts = new Map()
@@ -2986,7 +3001,7 @@ async function addPhotos(files, folders = [], sample = false, options = {}) {
           assertImport(run)
           if (step.done) break
           entries.push({ ...step.value, folder })
-          setImportProgress(run, '폴더에서 사진을 찾고 있어요', `${entries.length.toLocaleString('ko-KR')}장을 찾았습니다. 하위 폴더도 확인하고 있어요.`)
+          setImportProgress(run, tr('폴더에서 사진을 찾고 있어요'), tr('{n}장을 찾았습니다. 하위 폴더도 확인하고 있어요.', { n: entries.length.toLocaleString('ko-KR') }))
           if (entries.length % 25 === 0) await new Promise(resolve => setTimeout(resolve, 0))
         }
       } catch (error) {
@@ -3005,7 +3020,9 @@ async function addPhotos(files, folders = [], sample = false, options = {}) {
     entries.splice(0,entries.length,...unique)
     const remaining = MAX_PHOTOS - (run.mode === 'append' ? photos.length : 0)
     if (entries.length > remaining) {
-      reportImportResult(`한 작품에는 최대 ${MAX_PHOTOS}장까지 담을 수 있어요. ${run.mode === 'append' ? `현재 ${photos.length}장으로, ${remaining}장까지 더할 수 있습니다.` : `${entries.length}장을 선택했습니다. 500장 이내로 다시 골라 주세요.`} 기존 작업은 그대로입니다.`, true)
+      reportImportResult(run.mode === 'append'
+        ? tr('한 작품에는 최대 {max}장까지 담을 수 있어요. 현재 {n}장으로, {left}장까지 더할 수 있습니다. 기존 작업은 그대로입니다.', { max: MAX_PHOTOS, n: photos.length, left: remaining })
+        : tr('한 작품에는 최대 {max}장까지 담을 수 있어요. {n}장을 선택했습니다. 500장 이내로 다시 골라 주세요. 기존 작업은 그대로입니다.', { max: MAX_PHOTOS, n: entries.length }), true)
       return
     }
     total = entries.length
@@ -3015,7 +3032,7 @@ async function addPhotos(files, folders = [], sample = false, options = {}) {
     // Budget decoded pixels across the whole project; originals remain File objects for future use.
     const finalCount = total + (run.mode === 'append' ? photos.length : 0)
     const edge = Math.max(256, Math.min(smallDevice ? 768 : 1024, Math.floor(Math.sqrt((smallDevice ? 32 : 64) * 1024 * 1024 / Math.max(1, finalCount)))))
-    const progress = detail => setImportProgress(run, '사진을 불러오고 있어요', detail || '사진을 읽고 미리보기용으로 준비합니다. 클라우드 파일은 시간이 더 걸릴 수 있어요.', done, total)
+    const progress = detail => setImportProgress(run, tr('사진을 불러오고 있어요'), detail || tr('사진을 읽고 미리보기용으로 준비합니다. 클라우드 파일은 시간이 더 걸릴 수 있어요.'), done, total)
     progress()
     let next = 0
     const loadEntry = async index => {
@@ -3102,7 +3119,7 @@ async function addPhotos(files, folders = [], sample = false, options = {}) {
     assertImport(run)
     const ready = run.loaded.filter(Boolean)
     if (!ready.length) {
-      reportImportResult(duplicates && !run.failed ? `선택한 사진 ${duplicates}장이 이미 들어 있어 추가하지 않았습니다.` : '사진을 불러오지 못했습니다. 기기에 다운로드된 사진인지, 지원되는 이미지인지 확인한 뒤 다시 선택해 주세요. 기존 작업은 그대로입니다.', true)
+      reportImportResult(duplicates && !run.failed ? tr('선택한 사진 {n}장이 이미 들어 있어 추가하지 않았습니다.', { n: duplicates }) : tr('사진을 불러오지 못했습니다. 기기에 다운로드된 사진인지, 지원되는 이미지인지 확인한 뒤 다시 선택해 주세요. 기존 작업은 그대로입니다.'), true)
       return
     }
     if (run.mode !== 'append') {
@@ -3110,7 +3127,7 @@ async function addPhotos(files, folders = [], sample = false, options = {}) {
       photos.splice(0).forEach(releasePhoto)
       resetProjectSettings()
       exampleProject = sample
-      projectName = folders[0]?.name || (sample ? '예시 콜라주' : '나의 콜라주')
+      projectName = folders[0]?.name || ''
     }
     photos.push(...ready)
     if (run.mode !== 'append' && typeof PhotoEngine !== 'undefined') {
@@ -3127,13 +3144,15 @@ async function addPhotos(files, folders = [], sample = false, options = {}) {
     enterEditor()
     window.picollaWorkspace?.analyze()
     reportImportResult([
-      `${ready.length.toLocaleString('ko-KR')}장을 ${run.mode === 'append' ? '추가했습니다' : '불러왔습니다'}. 현재 사진 ${photos.length.toLocaleString('ko-KR')}장.`,
-      run.failed ? `${run.failed}장은 읽지 못했습니다. iCloud 사진을 기기에 다운로드한 뒤 다시 시도해 주세요.` : '',
-      duplicates ? `중복 ${duplicates}장은 제외했습니다.` : '',
-      incomplete ? '일부 하위 폴더를 읽지 못했습니다.' : ''
+      run.mode === 'append'
+        ? tr('{n}장을 추가했습니다. 현재 사진 {total}장.', { n: ready.length.toLocaleString('ko-KR'), total: photos.length.toLocaleString('ko-KR') })
+        : tr('{n}장을 불러왔습니다. 현재 사진 {total}장.', { n: ready.length.toLocaleString('ko-KR'), total: photos.length.toLocaleString('ko-KR') }),
+      run.failed ? tr('{n}장은 읽지 못했습니다. iCloud 사진을 기기에 다운로드한 뒤 다시 시도해 주세요.', { n: run.failed }) : '',
+      duplicates ? tr('중복 {n}장은 제외했습니다.', { n: duplicates }) : '',
+      incomplete ? tr('일부 하위 폴더를 읽지 못했습니다.') : ''
     ].filter(Boolean).join(' '), Boolean(run.failed || incomplete || duplicates))
   } catch (error) {
-    if (error.name !== 'AbortError') reportImportResult('불러오는 중 문제가 생겼습니다. 기존 작업은 그대로입니다. 사진을 다시 선택해 주세요.', true)
+    if (error.name !== 'AbortError') reportImportResult(tr('불러오는 중 문제가 생겼습니다. 기존 작업은 그대로입니다. 사진을 다시 선택해 주세요.'), true)
   } finally {
     if (!committed) run.loaded.forEach(releasePhoto)
     run.loaded.length = 0
@@ -3147,7 +3166,7 @@ function openImport(mode = 'replace') {
   if (loading || exporting) return
   importMode = mode === 'append' ? 'append' : 'replace'
   const note = element('import-mode-label')
-  if (note) note.textContent = importMode === 'append' ? '현재 작품에 사진을 더합니다.' : photos.length ? '최대 500장. 새 사진으로 바꿉니다. 새 사진을 다 읽을 때까지 현재 작업은 유지됩니다.' : '최대 500장까지, 사진 보관함에서 고르거나 폴더를 열 수 있어요.'
+  if (note) note.textContent = importMode === 'append' ? tr('현재 작품에 사진을 더합니다.') : photos.length ? tr('최대 500장. 새 사진으로 바꿉니다. 새 사진을 다 읽을 때까지 현재 작업은 유지됩니다.') : tr('최대 500장까지, 사진 보관함에서 고르거나 폴더를 열 수 있어요.')
   if (!folderDialog.open) folderDialog.showModal()
 }
 element('add').onclick = () => openImport('append')
@@ -3167,13 +3186,13 @@ function chooseImportSource(input) {
   document.body.append(picker)
   run.input = picker
   try { picker.click() }
-  catch { cancelImport(); showStatus('사진 선택창을 열지 못했습니다. 다시 눌러 주세요.') }
+  catch { cancelImport(); showStatus(tr('사진 선택창을 열지 못했습니다. 다시 눌러 주세요.')) }
 }
 element('choose-photos').onclick = () => chooseImportSource(element('files'))
 element('choose-folder').onclick = () => {
   if ('webkitdirectory' in directoryInput) chooseImportSource(directoryInput)
   else {
-    showStatus('이 브라우저에서는 폴더 대신 사진을 여러 장 선택해 주세요.')
+    showStatus(tr('이 브라우저에서는 폴더 대신 사진을 여러 장 선택해 주세요.'))
     chooseImportSource(element('files'))
   }
 }
@@ -3183,7 +3202,7 @@ for (const input of [element('files'), directoryInput]) input.addEventListener('
 window.addEventListener('focus', () => {
   setTimeout(() => {
     const run = activeImport
-    if (run?.phase === 'selecting') setImportProgress(run, '기기에서 사진을 준비하고 있어요', '사진 선택이 끝나면 자동으로 불러옵니다. iCloud 다운로드 진행률은 브라우저에서 알 수 없어요. 기다리거나 불러오기를 취소할 수 있습니다.')
+    if (run?.phase === 'selecting') setImportProgress(run, tr('기기에서 사진을 준비하고 있어요'), tr('사진 선택이 끝나면 자동으로 불러옵니다. iCloud 다운로드 진행률은 브라우저에서 알 수 없어요. 기다리거나 불러오기를 취소할 수 있습니다.'))
   }, 300)
 })
 
@@ -3225,10 +3244,12 @@ function reviewFolder(name, entries, run) {
   include.checked = nested > 0
   include.disabled = !nested
   element('review-name').textContent = name
-  element('review-counts').textContent = `이 폴더 ${direct}장` + (nested ? ` · 하위 폴더 ${nested}장` : '')
+  element('review-counts').textContent = nested
+    ? tr('이 폴더 {direct}장 · 하위 폴더 {nested}장', { direct, nested })
+    : tr('이 폴더 {n}장', { n: direct })
   const update = () => {
     const n = direct + (include.checked ? nested : 0)
-    element('confirm-folder').textContent = `총 ${n}장 ${run.mode === 'append' ? '추가' : '불러오기'}`
+    element('confirm-folder').textContent = tr('총 {n}장 {action}', { n, action: tr(run.mode === 'append' ? '추가' : '불러오기') })
     element('confirm-folder').disabled = !n
   }
   include.onchange = update
@@ -3250,7 +3271,7 @@ directoryInput.onchange = event => {
   const run = activeImport?.input === event.target && activeImport.phase === 'selecting' ? activeImport : null
   if (!run) return // A cancelled picker must never add files to a later project.
   if (!selected.length) { cancelImport(); return }
-  const name = selected[0].webkitRelativePath.split('/')[0] || '선택한 폴더'
+  const name = selected[0].webkitRelativePath.split('/')[0] || tr('선택한 폴더')
   const scan = selected.filter(isImage).map(file => ({ path: file.webkitRelativePath.split('/').slice(1, -1).join('/'), read: () => file }))
   reviewFolder(name, scan, run)
 }
@@ -3404,13 +3425,13 @@ element('save').onclick = async () => {
   disabled.forEach(({node}) => { node.disabled = true })
   let upgrades = []
   button.disabled = true
-  status.textContent = '저장할 이미지를 만들고 있어요…'
+  status.textContent = tr('저장할 이미지를 만들고 있어요…')
   try {
     await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))
     upgrades = await prepareExportImages(requests, (done, total) => {
-      status.textContent = `선명하게 저장할 원본 사진을 준비하고 있어요… ${done} / ${total}장`
+      status.textContent = tr('선명하게 저장할 원본 사진을 준비하고 있어요… {done} / {total}장', { done, total })
     })
-    status.textContent = '저장할 이미지를 만들고 있어요…'
+    status.textContent = tr('저장할 이미지를 만들고 있어요…')
     await new Promise(resolve => requestAnimationFrame(resolve))
     // Only the synchronous render sees high-resolution images. The live collage
     // and its existing preview URLs remain intact, even if rendering throws.
@@ -3439,12 +3460,12 @@ element('save').onclick = async () => {
     share.hidden = true
     try { share.hidden = !(navigator.share && navigator.canShare && navigator.canShare({ files: [file] })) } catch {}
     element('export-note').textContent = share.hidden
-      ? '이미지 다운로드를 눌러 저장하세요. 사진이 새 화면에 열리면 이미지를 길게 눌러 저장할 수 있어요.'
-      : '사진 앱에 담으려면 공유 메뉴에서 ‘이미지 저장’을 선택하세요. 파일로 내려받을 수도 있어요.'
-    status.textContent = '이미지가 준비됐습니다. 저장 방법을 선택하세요.'
+      ? tr('이미지 다운로드를 눌러 저장하세요. 사진이 새 화면에 열리면 이미지를 길게 눌러 저장할 수 있어요.')
+      : tr('사진 앱에 담으려면 공유 메뉴에서 ‘이미지 저장’을 선택하세요. 파일로 내려받을 수도 있어요.')
+    status.textContent = tr('이미지가 준비됐습니다. 저장 방법을 선택하세요.')
     element('export-dialog').showModal()
   } catch {
-    status.textContent = '원본 사진 또는 저장 이미지를 준비하지 못했습니다. 기존 작업은 그대로입니다. 출력 크기를 줄이거나 원본 사진을 기기에 다운로드한 뒤 다시 저장해 주세요.'
+    status.textContent = tr('원본 사진 또는 저장 이미지를 준비하지 못했습니다. 기존 작업은 그대로입니다. 출력 크기를 줄이거나 원본 사진을 기기에 다운로드한 뒤 다시 저장해 주세요.')
   } finally {
     releaseExportImages(upgrades)
     output.width = output.height = 1
@@ -3460,7 +3481,7 @@ element('save').onclick = async () => {
 const tileGroups = new Map()
 const filters = Array.from(element('filter').options, option => {
   const button = document.createElement('button')
-  button.textContent = option.label
+  button.textContent = L(option.label)
   button.onclick = () => { element('filter').value = option.value; commit() }
   element('filter-tiles').append(button)
   return button
@@ -3474,8 +3495,8 @@ for (const [key, studio] of Object.entries(STUDIO_BACKDROPS)) {
   const button = document.createElement('button')
   button.className = 'studio-swatch'
   button.dataset.studio = key
-  button.setAttribute('aria-label', studio.label)
-  button.title = studio.label
+  button.setAttribute('aria-label', L(studio.label))
+  button.title = L(studio.label)
   button.style.background = `radial-gradient(circle at 50% 34%,${studio.light},${studio.accent} 48%,${studio.mid} 74%,${studio.deep} 100%)`
   button.onclick = () => {
     backgroundMode = key
@@ -3486,8 +3507,8 @@ for (const [key, studio] of Object.entries(STUDIO_BACKDROPS)) {
 }
 for (const [value, label] of [['#ffffff','흰색'],['#f3eee1','크림색'],['#29292c','진회색'],['#000000','검정'],['transparent','투명']]) {
   const button = document.createElement('button')
-  button.setAttribute('aria-label', label)
-  button.title = label
+  button.setAttribute('aria-label', L(label))
+  button.title = L(label)
   if (value === 'transparent') button.textContent = '◌'
   else button.style.background = value
   button.onclick = () => {
@@ -3565,3 +3586,10 @@ element('redo').onclick = () => { restore(history[++position]); updateHistory() 
 element('reset').onclick = () => { restore(history[0]); commit() }
 
 refresh()
+
+/* A language change redraws the collage — its default captions are painted on
+   the canvas, not written into the DOM — and re-writes the editor labels
+   through L(). Everything else is handled by the i18n DOM pass. */
+if (typeof window !== 'undefined' && window.PicollaLang) {
+  window.PicollaLang.onChange(() => refresh())
+}

@@ -2,6 +2,12 @@
    편집기(app.js)와는 window.picollaStartWithLayout 하나로만 이어진다. */
 (() => {
   const $ = id => document.getElementById(id)
+  /* Korean source strings, rendered in the reader's language by i18n.js. */
+  const L = (source, vars) => window.PicollaLang
+    ? window.PicollaLang.text(source, vars)
+    : vars
+      ? source.replace(/\{(\w+)\}/g, (whole, key) => (vars[key] != null ? String(vars[key]) : whole))
+      : source
   const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)')
 
   /* ── 예시 사진으로 구도 시작 ── */
@@ -42,6 +48,17 @@
   const grid = $('gallery-grid')
   const empty = $('gallery-empty')
   const retry = $('gallery-retry')
+  /* The gallery and the notes hold what people wrote, so the DOM pass leaves
+     them alone; the one piece of our own copy in there is redrawn on a
+     language change instead. */
+  let lastWorks = null
+  let lastNotes = null
+  if (window.PicollaLang) {
+    window.PicollaLang.onChange(() => {
+      if (lastWorks) renderWorks(lastWorks)
+      if (lastNotes) renderNotes(lastNotes)
+    })
+  }
 
   function showEmpty(text) {
     if (!empty) return
@@ -51,9 +68,10 @@
 
   function renderWorks(works) {
     if (!grid) return
+    lastWorks = works
     grid.textContent = ''
     if (!works.length) {
-      showEmpty('아직 첫 작품을 기다리고 있어요. 멋진 결과도, 소박한 기록도 환영합니다.')
+      showEmpty(L('아직 첫 작품을 기다리고 있어요. 멋진 결과도, 소박한 기록도 환영합니다.'))
       return
     }
     if (empty) empty.hidden = true
@@ -64,7 +82,7 @@
       image.loading = 'lazy'
       image.decoding = 'async'
       image.src = work.url
-      image.alt = `${work.title} — ${work.maker}님이 만든 콜라주`
+      image.alt = L('{title} — {maker}님이 만든 콜라주', { title: work.title, maker: work.maker })
       image.width = 960
       image.height = 1200
       const caption = document.createElement('figcaption')
@@ -88,7 +106,7 @@
   async function loadWorks() {
     if (!grid) return
     if (retry) retry.hidden = true
-    showEmpty('작품을 불러오는 중입니다…')
+    showEmpty(L('작품을 불러오는 중입니다…'))
     try {
       const response = await fetch('/api/works', { headers: { accept: 'application/json' } })
       if (!response.ok) throw new Error(String(response.status))
@@ -96,7 +114,7 @@
       if (!Array.isArray(works)) throw new Error('Invalid gallery response')
       renderWorks(works)
     } catch {
-      showEmpty('갤러리를 불러오지 못했어요. 잠시 후 다시 시도해 주세요.')
+      showEmpty(L('갤러리를 불러오지 못했어요. 잠시 후 다시 시도해 주세요.'))
       if (retry) retry.hidden = false
     }
   }
@@ -114,11 +132,12 @@
 
   function renderNotes(notes) {
     if (!noteList) return
+    lastNotes = notes || []
     noteList.textContent = ''
     for (const note of notes || []) {
       const item = document.createElement('li')
       const who = document.createElement('b')
-      who.textContent = note.name || '지나가는 사람'
+      who.textContent = note.name || L('지나가는 사람')
       item.append(who, document.createTextNode(note.text || ''))
       noteList.append(item)
     }
@@ -139,7 +158,7 @@
   try {
     if (clap && localStorage.getItem(CLAP_KEY)) {
       clap.setAttribute('aria-pressed', 'true')
-      clap.textContent = '박수 보냈습니다'
+      clap.textContent = L('박수 보냈습니다')
     }
   } catch {}
 
@@ -157,11 +176,11 @@
         const data = await response.json().catch(() => ({}))
         if (clapCount && typeof data.count === 'number') clapCount.textContent = data.count.toLocaleString('ko-KR')
         clap.setAttribute('aria-pressed', 'true')
-        clap.textContent = '박수 보냈습니다'
+        clap.textContent = L('박수 보냈습니다')
         try { localStorage.setItem(CLAP_KEY, '1') } catch {}
       } catch {
-        clap.textContent = '잠시 뒤 다시'
-        setTimeout(() => { clap.textContent = '박수 보내기' }, 2600)
+        clap.textContent = L('잠시 뒤 다시')
+        setTimeout(() => { clap.textContent = L('박수 보내기') }, 2600)
       } finally {
         clap.disabled = false
       }
@@ -176,7 +195,7 @@
       const name = (noteName?.value || '').trim()
       const button = noteForm.querySelector('button')
       if (button) button.disabled = true
-      if (noteStatus) noteStatus.textContent = '남기는 중'
+      if (noteStatus) noteStatus.textContent = L('남기는 중')
       try {
         const response = await fetch('/api/thanks', {
           method: 'POST',
@@ -184,11 +203,11 @@
           body: JSON.stringify({ name, text })
         })
         const data = await response.json().catch(() => ({}))
-        if (!response.ok) throw new Error(data.message || '남기지 못했습니다.')
-        if (noteStatus) noteStatus.textContent = '남겼습니다. 확인 후 표시됩니다.'
+        if (!response.ok) throw new Error(data.message || L('남기지 못했습니다.'))
+        if (noteStatus) noteStatus.textContent = L('남겼습니다. 확인 후 표시됩니다.')
         if (noteText) noteText.value = ''
       } catch (error) {
-        if (noteStatus) noteStatus.textContent = error.message || '남기지 못했습니다. 잠시 뒤 다시 해보세요.'
+        if (noteStatus) noteStatus.textContent = error.message || L('남기지 못했습니다. 잠시 뒤 다시 해보세요.')
       } finally {
         if (button) button.disabled = false
       }
@@ -224,7 +243,7 @@
         const image = new Image()
         const url = URL.createObjectURL(file)
         image.onload = () => { URL.revokeObjectURL(url); resolve(image) }
-        image.onerror = () => { URL.revokeObjectURL(url); reject(new Error('이 사진을 읽지 못했습니다.')) }
+        image.onerror = () => { URL.revokeObjectURL(url); reject(new Error(L('이 사진을 읽지 못했습니다.'))) }
         image.src = url
       })
     }
@@ -239,7 +258,7 @@
     context.drawImage(bitmap, 0, 0, canvas.width, canvas.height)
     if (typeof bitmap.close === 'function') bitmap.close()
     const blob = await new Promise(resolve => canvas.toBlob(resolve, 'image/jpeg', 0.88))
-    if (!blob) throw new Error('사진을 준비하지 못했습니다.')
+    if (!blob) throw new Error(L('사진을 준비하지 못했습니다.'))
     return new File([blob], 'work.jpg', { type: 'image/jpeg' })
   }
 
@@ -250,7 +269,7 @@
       if (!file) {
         if (sharePreview) sharePreview.hidden = true
         if (sharePick) sharePick.classList.remove('has-file')
-        if (shareLabel) shareLabel.textContent = '저장한 완성작 고르기'
+        if (shareLabel) shareLabel.textContent = L('저장한 완성작 고르기')
         return
       }
       previewUrl = URL.createObjectURL(file)
@@ -259,7 +278,7 @@
         sharePreview.hidden = false
       }
       if (sharePick) sharePick.classList.add('has-file')
-      if (shareLabel) shareLabel.textContent = '다른 완성작 고르기'
+      if (shareLabel) shareLabel.textContent = L('다른 완성작 고르기')
     })
   }
 
@@ -268,11 +287,11 @@
       event.preventDefault()
       const file = shareFile?.files && shareFile.files[0]
       if (!file) {
-        if (shareStatus) shareStatus.textContent = '저장한 완성작을 먼저 골라 주세요.'
+        if (shareStatus) shareStatus.textContent = L('저장한 완성작을 먼저 골라 주세요.')
         return
       }
       if (shareSubmit) shareSubmit.disabled = true
-      if (shareStatus) shareStatus.textContent = '완성작을 준비하고 있어요…'
+      if (shareStatus) shareStatus.textContent = L('완성작을 준비하고 있어요…')
       try {
         const prepared = await reencode(file)
         const body = new FormData()
@@ -281,18 +300,18 @@
         body.append('maker', ($('share-maker')?.value || '').trim())
         body.append('note', ($('share-note')?.value || '').trim())
         body.append('consent', $('share-consent')?.checked ? '1' : '')
-        if (shareStatus) shareStatus.textContent = '완성작을 보내는 중입니다…'
+        if (shareStatus) shareStatus.textContent = L('완성작을 보내는 중입니다…')
         const response = await fetch('/api/works', { method: 'POST', body })
         const data = await response.json().catch(() => ({}))
-        if (!response.ok) throw new Error(data.message || '올리지 못했습니다. 잠시 뒤 다시 해보세요.')
-        if (shareStatus) shareStatus.textContent = '완성작을 받았습니다. 운영자가 확인한 뒤 갤러리에 공개합니다.'
+        if (!response.ok) throw new Error(data.message || L('올리지 못했습니다. 잠시 뒤 다시 해보세요.'))
+        if (shareStatus) shareStatus.textContent = L('완성작을 받았습니다. 운영자가 확인한 뒤 갤러리에 공개합니다.')
         shareForm.reset()
         if (sharePreview) sharePreview.hidden = true
         if (sharePick) sharePick.classList.remove('has-file')
-        if (shareLabel) shareLabel.textContent = '저장한 완성작 고르기'
+        if (shareLabel) shareLabel.textContent = L('저장한 완성작 고르기')
         if (previewUrl) { URL.revokeObjectURL(previewUrl); previewUrl = '' }
       } catch (error) {
-        if (shareStatus) shareStatus.textContent = error.message || '올리지 못했습니다. 잠시 뒤 다시 해보세요.'
+        if (shareStatus) shareStatus.textContent = error.message || L('올리지 못했습니다. 잠시 뒤 다시 해보세요.')
       } finally {
         if (shareSubmit) shareSubmit.disabled = false
       }
