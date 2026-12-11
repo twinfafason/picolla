@@ -63,24 +63,57 @@ function grid(items, x, y, w, h, columns = Math.ceil(Math.sqrt(items.length * w 
   return tiles
 }
 
+// Strict-grid planner: unlike fitGrid (which favours square cells), this
+// favours cells whose aspect matches the canvas aspect, then fewest wasted
+// cells. For a 3600x2400 canvas with 21 cells needed (20 photos, hero = 2
+// cells) it picks 5 cols x 5 rows: cell aspect 720/480 = 1.5 = canvas
+// aspect, score 0 + waste(4/21)*.6 = .114, beating 6x4 (.491) and 7x3 (.847).
+// NOTE on row counts: with the hero at top-left, 5x5 slots are [4,4,5,5,5]
+// and 19 rest photos cannot fill a "5+5+5+4" last row of 4 — that sum
+// ignores the hero's slot in rows 0-1. The balanced fill below gives
+// [4,4,4,4,3] (last row 3 photos, 2 empty, centred), which is the best
+// achievable last row for 5x5; sequential filling would leave 1 photo
+// alone in the last row.
+function fitStrictGrid(count,w,h) {
+  let best={cols:1,rows:Math.max(1,count),score:Infinity}
+  const canvasAspect=w/h
+  for(let cols=1;cols<=Math.max(1,count);cols++){
+    const rows=Math.ceil(Math.max(1,count)/cols)
+    const cellAspect=(w/cols)/(h/rows)
+    const waste=(rows*cols-count)/Math.max(1,count)
+    const score=Math.abs(Math.log(cellAspect/canvasAspect))+waste*.6
+    if(score<best.score)best={cols,rows,score}
+  }
+  return best
+}
+
 function strictGrid(items, w, h, gap, hero) {
   if (!items.length || w <= 0 || h <= 0) return []
-  const plan = fitGrid(hero ? items.length + 1 : items.length, w, h)
+  const plan = fitStrictGrid(hero ? items.length + 1 : items.length, w, h)
   const cols = plan.cols, rows = plan.rows
   const cellW = (w - gap * (cols - 1)) / cols
   const cellH = (h - gap * (rows - 1)) / rows
   const tiles = []
   if (hero) tiles.push({photo: items[0], x: 0, y: 0, w: cellW, h: 2 * cellH + gap})
   const rest = hero ? items.slice(1) : items.slice()
-  let idx = 0
+  // Balance row populations (base + extra to the first rows, as in grid())
+  // instead of filling sequentially, so a short trailing row never leaves
+  // a handful of isolated photos beneath the main composition. Any photo
+  // left over because a hero row's cap was hit is placed in the first row
+  // with a spare slot, so every photo appears exactly once.
+  const base = Math.floor(rest.length / rows), extra = rest.length % rows
   const rowCounts = []
   for (let r = 0; r < rows; r++) {
     const avail = cols - (hero && r < 2 ? 1 : 0)
-    const take = Math.min(avail, rest.length - idx)
-    rowCounts.push(take)
-    idx += take
+    rowCounts.push(Math.min(avail, base + (r < extra ? 1 : 0)))
   }
-  idx = 0
+  let placed = rowCounts.reduce((s, n) => s + n, 0)
+  for (let r = 0; r < rows && placed < rest.length; r++) {
+    const avail = cols - (hero && r < 2 ? 1 : 0)
+    const add = Math.min(avail - rowCounts[r], rest.length - placed)
+    if (add > 0) { rowCounts[r] += add; placed += add }
+  }
+  let idx = 0
   for (let r = 0; r < rows; r++) {
     const take = rowCounts[r]
     const startCol = hero && r < 2 ? 1 : 0
@@ -1120,9 +1153,14 @@ function drawHoneycomb(ctx,w,h,ordered,source) {
   for(let row=0;row<rows;row++){
     const used=base+(row<extra?1:0)
     const cy=margin+(availableH-blockH)/2+r+row*pitchY
+    // True honeycomb: alternate rows are offset by half a pitch so hexes
+    // nestle into the row above instead of stacking directly on top of
+    // each other (which overlapped photos). Each row is only a quarter
+    // pitch off centre, so the block as a whole stays centred.
+    const offset=(row%2?pitchX/4:-pitchX/4)
     const start=(w-used*pitchX)/2+pitchX/2
     for(let col=0;col<used;col++){
-      const cx=start+col*pitchX,photo=ordered[index++]
+      const cx=start+offset+col*pitchX,photo=ordered[index++]
       clipFill(ctx,photo,cx-pitchX/2,cy-r,pitchX,2*r,c=>hexPath(c,cx,cy,r*.95))
       tiles.push({photo,x:cx-pitchX/2,y:cy-r,w:pitchX,h:r*2})
     }
@@ -1139,7 +1177,12 @@ function drawDiamond(ctx,w,h,ordered,source) {
   const cells=grid(ordered,m,m,w-m*2,h-m*2-foot)
   const tiles=[]
   cells.forEach(cell=>{
-    const halfW=cell.w*.46,halfH=cell.h*.46,cx=cell.x+cell.w/2,cy=cell.y+cell.h/2
+    // Diamonds touch at their points (half size = half the cell): at the
+    // old .46 they left a gap on every side and covered only ~42% of each
+    // cell. A non-overlapping diamond grid cannot cover more than 50%
+    // (the rest is the triangular gaps between diamonds), so some
+    // background remains by design — but it is now the minimum.
+    const halfW=cell.w*.50,halfH=cell.h*.50,cx=cell.x+cell.w/2,cy=cell.y+cell.h/2
     clipFill(ctx,cell.photo,cx-halfW,cy-halfH,halfW*2,halfH*2,c=>diamondPath(c,cx,cy,halfW,halfH))
     tiles.push({photo:cell.photo,x:cx-halfW,y:cy-halfH,w:halfW*2,h:halfH*2})
   })
@@ -1161,11 +1204,17 @@ function drawMandala(ctx,w,h,ordered,source) {
     tiles.push({photo:lead,x:cx-centerR,y:cy-centerR,w:centerR*2,h:centerR*2})
     const rest=ordered.slice(1)
     if(rest.length){
-      let radius=Math.sqrt((maxR*maxR-centerR*centerR)/rest.length)*.72
+      // Pack the rings tightly: circles used to be shrunk to 72% with
+      // 2.15x ring spacing, so 20 photos covered only ~24% of the canvas
+      // and the corners looked empty. Circles now nearly touch their
+      // neighbours (2.0x spacing, 1.0x capacity) and start right at the
+      // centre circle, so the same 20 photos cover ~32% instead. The
+      // shrink loop below still guarantees every photo fits.
+      let radius=Math.sqrt((maxR*maxR-centerR*centerR)/rest.length)*.92
       let rings=[]
       for(let attempt=0;attempt<60;attempt++){
         rings=[]
-        for(let orbit=centerR+radius*1.5;orbit+radius<=maxR;orbit+=radius*2.15){rings.push({orbit,capacity:Math.max(1,Math.floor(Math.PI*orbit/(radius*1.08)))})}
+        for(let orbit=centerR+radius*1.0;orbit+radius<=maxR;orbit+=radius*2.0){rings.push({orbit,capacity:Math.max(1,Math.floor(Math.PI*orbit/(radius*1.0)))})}
         if(rings.reduce((sum,r)=>sum+r.capacity,0)>=rest.length)break
         radius*=.96
       }
