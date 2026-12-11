@@ -1525,8 +1525,14 @@ function draw(canvas, maxSide, composition) {
   }
   ctx.save()
   ctx.translate(0, offsetY)
+  // 스튜디오 배경을 골랐을 때는 사진을 아주 얇은 매트만큼 안으로 들여 배경의 조명과
+  // 천 질감이 가장자리에서 보이게 한다(스튜디오 세트에 작품을 놓은 느낌).
+  // 단색·투명 배경에서는 예전처럼 사진이 캔버스를 꽉 채운다.
+  const studioMat = studioOf(backgroundMode) ? Math.min(w, photoHeight) * .038 : 0
+  const areaW = w - studioMat * 2, areaH = photoHeight - studioMat * 2
   // Do not mask after assignment: every source photo must remain visible.
-  const tiles = layout(ordered, w, photoHeight, mode)
+  const tiles = layout(ordered, areaW, areaH, mode)
+    .map(tile => studioMat ? {...tile, x: tile.x + studioMat, y: tile.y + studioMat} : tile)
   if (canvas === preview) previewTiles = tiles.map(tile => ({...tile, y: tile.y + offsetY}))
   for (const { photo, x, y, w: tileWidth, h: tileHeight, angle, frame } of tiles) {
     const { img, file } = photo

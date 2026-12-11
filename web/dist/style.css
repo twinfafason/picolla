@@ -429,7 +429,7 @@ body[data-view="welcome"] .mast{display:none}
 .shot-slot--polaroid{background:#F4EEE1;border:1px solid rgba(255,255,255,.65);border-radius:3px;padding:12px 12px 42px;
   box-shadow:0 40px 70px -20px rgba(0,0,0,.9),0 2px 0 rgba(255,255,255,.5) inset}
 .shot-slot--polaroid figcaption{color:#6B5A44;font-size:.74rem;letter-spacing:.14em}
-.pickle-seal{position:absolute;left:4.5%;bottom:15%;width:112px;height:112px;z-index:3;opacity:.9;pointer-events:none}
+.pickle-seal{position:absolute;left:4.5%;top:12%;width:112px;height:112px;z-index:3;opacity:.9;pointer-events:none}
 .pickle-seal svg{width:100%;height:100%}
 .pickle-seal text{fill:#D2B486;font:400 .56rem/1 var(--sans);letter-spacing:.22em}
 .pickle-seal .seal-p{fill:#D2B486;font:400 44px/1 var(--serif);letter-spacing:0;text-anchor:middle}
