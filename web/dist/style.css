@@ -194,10 +194,19 @@ dialog .dialog-note{font-size:.9rem;line-height:1.65}
 dialog .primary,#download-export{display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:.7rem 1.15rem;border-radius:var(--pill);text-decoration:none;cursor:pointer}
 .start-actions{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:20px}
 .start-actions form{margin:0}
-.import-choices{display:grid;gap:12px;margin:20px 0}
-.import-choices button{display:block;text-align:left;padding:16px}
+/* 두 줄짜리 큰 선택 단추는 알약이 아니라 카드 모서리(14px)로 둔다 — 높은 단추를
+   알약으로 만들면 소시지처럼 보인다. 한 줄짜리 동작 단추(.primary/.secondary 등)만
+   알약을 유지한다. */
+.import-choices{display:grid;gap:10px;margin:20px 0 6px}
+.import-choices button{display:block;width:100%;text-align:left;padding:17px 18px;border-radius:var(--card);
+  border:1px solid var(--line-soft);background:rgba(242,236,225,.03);transition:background .18s,border-color .18s}
+.import-choices button:hover:enabled{border-color:rgba(210,180,134,.55);background:rgba(210,180,134,.07)}
+.import-choices button.primary{background:var(--gold);border-color:var(--gold);color:#20180F}
+.import-choices button.primary:hover:enabled{background:var(--gold-soft);border-color:var(--gold-soft)}
 .import-choices strong,.import-choices span{display:block}
-.import-choices span{font-size:.88rem;font-weight:400;margin-top:5px;line-height:1.5}
+.import-choices strong{font-size:1rem;font-weight:650;letter-spacing:-.01em;line-height:1.35}
+.import-choices span{font-size:.86rem;font-weight:400;margin-top:4px;line-height:1.5;color:var(--muted)}
+.import-choices button.primary span{color:rgba(32,24,15,.7)}
 #import-progress{width:min(480px,calc(100% - 28px))}
 #import-meter{width:100%;height:12px;accent-color:var(--gold);margin-top:12px}
 .import-numbers{display:flex;justify-content:space-between;gap:12px;margin:10px 0 20px;font-size:.9rem;color:var(--muted);font-variant-numeric:tabular-nums}

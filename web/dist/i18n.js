@@ -367,7 +367,8 @@
     '검정': 'Black',
 
     /* layout notes */
-    '사진을 촘촘하고 균형 있게': 'Dense and evenly weighted',
+    '크고 작은 칸을 퍼즐처럼': 'Large and small frames, fitted like a puzzle',
+    '인화 사진을 겹쳐 쌓은 판': 'Prints stacked into a pile',
     '가로 줄에 사진 전체 담기': 'Every photo in even rows',
     '세로 줄에 사진 전체 담기': 'Every photo in even columns',
     '대표 사진과 나머지 사진을 함께': 'A lead photo beside the rest',

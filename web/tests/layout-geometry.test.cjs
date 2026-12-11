@@ -53,9 +53,19 @@ for(const lead of [true,false]){
         const angle=t.angle||0,cx=t.x+t.w/2,cy=t.y+t.h/2
         const bw=Math.abs(t.w*Math.cos(angle))+Math.abs(t.h*Math.sin(angle))
         const bh=Math.abs(t.w*Math.sin(angle))+Math.abs(t.h*Math.cos(angle))
-        assert(cx-bw/2>=-0.01&&cy-bh/2>=-0.01&&cx+bw/2<=w+.01&&cy+bh/2<=h+.01,`${label}: photo extends outside export`)
+        // 사진 더미는 인화 사진을 캔버스 밖까지 겹쳐 놓고, 대각선 띠도 비스듬한 띠가
+        // 가장자리를 넘어 그려진 뒤 잘린다 — 둘 다 그릴 때 캔버스로 잘라 낸다.
+        if(mode==='stack')assert(Math.min(bw,bh)>Math.sqrt(w*h/count)*.3,`${label}: ruined pile card`)
+        // 대각선 띠는 비스듬한 띠가 가장자리 밖까지 이어지므로 위치는 따로 재지 않는다.
+        else if(mode!=='diagonal')assert(cx-bw/2>=-0.01&&cy-bh/2>=-0.01&&cx+bw/2<=w+.01&&cy+bh/2<=h+.01,`${label}: photo extends outside export`)
         minX=Math.min(minX,t.x);minY=Math.min(minY,t.y);maxX=Math.max(maxX,t.x+t.w);maxY=Math.max(maxY,t.y+t.h)
       }
+      // 사진 더미는 캔버스를 빽빽하게 덮어야 한다(겹침 때문에 넓이는 캔버스보다 크다).
+      if(mode==='stack'&&count>=3){
+        assert(area(tiles)/(w*h)>1.05,`${label}: pile leaves the canvas bare (${(area(tiles)/(w*h)).toFixed(3)})`)
+        assert(minX<=.01&&minY<=.01&&maxX>=w-.01&&maxY>=h-.01,`${label}: pile leaves a bare edge`)
+      }
+      if(mode==='stack')for(const t of tiles)assert(Math.abs(t.w/t.h-t.photo.img.width/t.photo.img.height)<1e-6,`${label}: printed card is cropped`)
       // 그리드·행 맞춤·열 맞춤은 캔버스를 빈 띠 없이 꽉 채워야 한다.
       if(['grid','rows','columns'].includes(mode)){
         assert(Math.abs(area(tiles)/(w*h)-1)<1e-6,`${label}: canvas not filled (${(area(tiles)/(w*h)).toFixed(3)})`)
@@ -64,8 +74,16 @@ for(const lead of [true,false]){
           assert(!overlaps(tiles[i],tiles[j]),`${label}: overlapping photos`)
       }
       // 셀 안에서 잘라 담으므로 비율 편차는 있지만, 원본을 세 배 이상 비틀어 담지는 않는다.
-      if(['grid','rows','columns'].includes(mode))
+      if(['rows','columns'].includes(mode))
         for(const t of tiles)assert(Math.abs(Math.log((t.w/t.h)/(t.photo.img.width/t.photo.img.height)))<1.4,`${label}: extreme crop`)
+      // 모듈 격자는 칸마다 사진 비율에 맞춰 자르므로 평균적으로 잘리는 정도가 작아야 한다.
+      if(mode==='grid'&&count>=5){
+        const crops=tiles.map(t=>Math.abs(Math.log((t.w/t.h)/(t.photo.img.width/t.photo.img.height))))
+        const meanCrop=crops.reduce((a,b)=>a+b,0)/crops.length
+        assert(meanCrop<.85,`${label}: mosaic crops too much (mean ${meanCrop.toFixed(2)})`)
+        assert(Math.max(...crops)<2.2,`${label}: mosaic sliver (crop ${Math.max(...crops).toFixed(2)})`)
+        for(const t of tiles)assert(Math.min(t.w,t.h)>Math.min(w,h)*.008,`${label}: mosaic hairline cell`)
+      }
       if(['filmstrip','contactsheet','frontpage','frame-gallery','frame-gold','frame-walnut','timeline'].includes(mode)&&count>=78){
         assert(Math.min(...tiles.map(t=>Math.min(t.w,t.h)))>Math.min(w,h)*.008,`${label}: microscopic sliver`)
       }
