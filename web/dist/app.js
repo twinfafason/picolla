@@ -51,12 +51,43 @@ function grid(items, x, y, w, h, columns = Math.ceil(Math.sqrt(items.length * w 
   let index = 0
   for (let row = 0; row < rows; row++) {
     const count = base + (row < extra ? 1 : 0)
-    const width = w / count
+    const width = w / columns
+    const rowStartX = (columns - count) * width / 2
     const height = h / rows
     const inset = Math.min(Math.max(0, gap), Math.min(width, height) * .10)
     for (let col = 0; col < count; col++) {
-      tiles.push({photo: items[index++], x: x + col * width + inset, y: y + row * height + inset,
+      tiles.push({photo: items[index++], x: x + rowStartX + col * width + inset, y: y + row * height + inset,
         w: width - inset * 2, h: height - inset * 2})
+    }
+  }
+  return tiles
+}
+
+function strictGrid(items, w, h, gap, hero) {
+  if (!items.length || w <= 0 || h <= 0) return []
+  const plan = fitGrid(hero ? items.length + 1 : items.length, w, h)
+  const cols = plan.cols, rows = plan.rows
+  const cellW = (w - gap * (cols - 1)) / cols
+  const cellH = (h - gap * (rows - 1)) / rows
+  const tiles = []
+  if (hero) tiles.push({photo: items[0], x: 0, y: 0, w: cellW, h: 2 * cellH + gap})
+  const rest = hero ? items.slice(1) : items.slice()
+  let idx = 0
+  const rowCounts = []
+  for (let r = 0; r < rows; r++) {
+    const avail = cols - (hero && r < 2 ? 1 : 0)
+    const take = Math.min(avail, rest.length - idx)
+    rowCounts.push(take)
+    idx += take
+  }
+  idx = 0
+  for (let r = 0; r < rows; r++) {
+    const take = rowCounts[r]
+    const startCol = hero && r < 2 ? 1 : 0
+    const rowOffset = (cols - (hero && r < 2 ? 1 : 0) - take) * (cellW + gap) / 2
+    for (let k = 0; k < take; k++) {
+      const c = startCol + k
+      tiles.push({photo: rest[idx++], x: rowOffset + c * (cellW + gap), y: r * (cellH + gap), w: cellW, h: cellH})
     }
   }
   return tiles
@@ -217,7 +248,7 @@ function justified(items, w, h, vertical = false) {
       remaining -= ratioSum
     }
     const totalHeight = bands.reduce((v, b) => v + b.height, 0)
-    const scale = Math.min(1, side / totalHeight)
+    const scale = side / totalHeight
     const fill = scale * scale * totalHeight / side
     const mean = totalHeight / rows
     const variation = bands.reduce((v, b) => v + Math.abs(Math.log(b.height / mean)), 0) / rows
@@ -225,10 +256,10 @@ function justified(items, w, h, vertical = false) {
     if (!best || score > best.score) best = {bands, totalHeight, scale, score}
   }
   const result = []
-  let offset = (side - best.totalHeight * best.scale) / 2
+  let offset = 0
   for (const band of best.bands) {
     const height = band.height * best.scale
-    let position = (along - along * best.scale) / 2
+    let position = 0
     for (let i = band.start; i < band.start + band.count; i++) {
       const length = ratios[i] * height
       result.push(vertical ? {photo: items[i], x: offset, y: position, w: height, h: length, preserveRatio: true}
@@ -247,7 +278,7 @@ function layout(items, w, h, mode) {
   const inRect = (group, rect, vertical = false) => justified(group, rect.w, rect.h, vertical)
     .map(tile => ({...tile, x: tile.x + rect.x, y: tile.y + rect.y}))
   switch (mode) {
-    case 'grid': return memoryWall(items, w, h)
+    case 'grid': return strictGrid(items, w, h, Number(element('gap').value) * Math.min(w, h) / 1080, element('feature-lead')?.checked)
     case 'shape': {
       const shapeName = element('shape').value
       return shapeName === 'cross' ? crossGrid(items, w, h) : shapeGrid(items, w, h, shapeName)
@@ -1415,7 +1446,7 @@ function draw(canvas, maxSide, composition) {
   if (canvas === preview) previewTiles = tiles.map(tile => ({...tile, y: tile.y + offsetY}))
   for (const { photo, x, y, w: tileWidth, h: tileHeight, angle, frame } of tiles) {
     const { img, file } = photo
-    const shrink = 1 - Math.min(gap, Math.min(tileWidth, tileHeight) * .20) / Math.min(tileWidth, tileHeight)
+    const shrink = mode === 'grid' ? 1 : 1 - Math.min(gap, Math.min(tileWidth, tileHeight) * .20) / Math.min(tileWidth, tileHeight)
     const width = tileWidth * shrink
     const height = tileHeight * shrink
     ctx.save()
@@ -1779,11 +1810,10 @@ function moveLoupe(event) {
 }
 
 if (loupe) {
-  preview.addEventListener('pointermove', moveLoupe, { passive: true })
   preview.addEventListener('pointerdown', moveLoupe, { passive: true })
   preview.addEventListener('pointerleave', hideLoupe)
   preview.addEventListener('pointercancel', hideLoupe)
-  preview.addEventListener('pointerup', event => { if (event.pointerType !== 'mouse') hideLoupe() })
+  preview.addEventListener('pointerup', hideLoupe)
   window.addEventListener('blur', hideLoupe)
 }
 for (const [id, key] of [['crop-x','cropX'],['crop-y','cropY']]) {

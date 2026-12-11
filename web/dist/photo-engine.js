@@ -165,7 +165,7 @@
       if(right-left>sw || bottom-top>sh) return {whole:true}
       x=clamp(x,Math.max(0,right-sw),Math.min(left,1-sw))
       y=clamp(y,Math.max(0,bottom-sh),Math.min(top,1-sh))
-    } else if(!photo.manualCrop && (sw<.72 || sh<.72)) return {whole:true}
+    }
     return {whole:false,x,y,w:sw,h:sh}
   }
   const api={book,featured,analyze,suggestions,arrange,crop,leadScore}
