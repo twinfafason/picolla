@@ -1,91 +1,58 @@
 <!doctype html>
 <html lang="ko"><head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="description" content="사진 폴더 하나면, 500장이 한 장의 화보가 됩니다. 수백 장을 한 장으로 담는 사진 콜라주.">
+<meta name="description" content="휴대폰 사진이나 폴더에서 골라, 원하는 구도로 한 장에 담는 사진 콜라주.">
 <meta name="theme-color" content="#0F0D0B">
 <meta name="application-name" content="PICOLLA">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="PICOLLA">
-<title>PICOLLA — 사진 폴더 하나로, 한 장의 화보</title>
+<title>PICOLLA — 사진을 모아, 한 장으로</title>
 <link rel="icon" type="image/png" sizes="64x64" href="/favicon.png?v=2">
 <link rel="icon" href="/favicon.ico" sizes="16x16 32x32">
 <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png?v=2">
 <link rel="manifest" href="/manifest.json?v=2">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,400;0,500;0,600;1,400&family=Noto+Serif+KR:wght@300;400;600&display=swap">
-<link rel="stylesheet" href="style.css?v=32">
-<script src="app.js?v=28" defer></script>
-<script src="hero.js?v=1" defer></script>
-<script src="motion.js?v=2" defer></script>
-<script src="showcase.js?v=3" defer></script></head>
+<link rel="stylesheet" href="style.css?v=34">
+<script src="photo-engine.js?v=1" defer></script>
+<script src="app.js?v=31" defer></script>
+<script src="workspace.js?v=2" defer></script>
+<script src="showcase.js?v=4" defer></script></head>
 <body data-view="welcome">
 <header class="mast"><button id="home" class="brand" aria-label="PICOLLA 홈으로">PICOLLA</button>
-<nav aria-label="작업 메뉴"><button id="open-folder" class="mast-open">사진 열기</button></nav></header>
+<nav aria-label="작업 메뉴"><button id="open-projects" class="mast-new">내 작품</button><button id="new-project" class="mast-new" hidden>새로 시작</button><button id="open-folder" class="mast-open">사진 열기</button></nav></header>
 <main id="stage">
 <section id="welcome">
 
 <div class="hero">
-<div class="wordmark" aria-hidden="true">PICOLLA</div>
-<div class="hero-light" aria-hidden="true"></div>
-<div class="hero-floor" aria-hidden="true"></div>
-
-<figure class="ribbon" aria-label="PICOLLA로 완성한 콜라주 작품 여섯 점">
-<svg class="ribbon-band" aria-hidden="true" focusable="false">
-<defs>
-<linearGradient id="bandFace" x1="0" y1="0" x2=".16" y2="1"><stop offset="0" stop-color="#FFF8EC" stop-opacity=".30"/><stop offset=".26" stop-color="#FFEFD4" stop-opacity=".14"/><stop offset=".62" stop-color="#F2DDB8" stop-opacity=".055"/><stop offset="1" stop-color="#FFEFD4" stop-opacity="0"/></linearGradient>
-<linearGradient id="bandSheen" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FFFDF7" stop-opacity="0"/><stop offset=".45" stop-color="#FFF6E6" stop-opacity=".16"/><stop offset="1" stop-color="#FFF6E6" stop-opacity="0"/></linearGradient>
-<linearGradient id="bandLight" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="1440" y2="0"><stop offset="0" stop-color="#FFF2DC" stop-opacity=".22"/><stop offset=".30" stop-color="#FFF6E6" stop-opacity=".72"/><stop offset=".64" stop-color="#FFFAF0" stop-opacity="1"/><stop offset="1" stop-color="#FFFBF4" stop-opacity=".6"/></linearGradient>
-<linearGradient id="lipFace" x1="0" y1="1" x2="0" y2="0"><stop offset="0" stop-color="#FFF8EA" stop-opacity=".16"/><stop offset=".55" stop-color="#FFF3DC" stop-opacity=".07"/><stop offset="1" stop-color="#FFF3DC" stop-opacity="0"/></linearGradient>
-<filter id="bandBlur" x="-25%" y="-25%" width="150%" height="150%"><feGaussianBlur stdDeviation="34"/></filter>
-<filter id="bandSoft" x="-15%" y="-15%" width="130%" height="130%"><feGaussianBlur stdDeviation="3.4"/></filter>
-</defs>
-<path class="band-glow" filter="url(#bandBlur)"/>
-<path class="band-face"/>
-<path class="band-face2"/>
-<path class="band-sheen"/>
-<path class="band-edge" filter="url(#bandSoft)"/>
-<path class="band-under" filter="url(#bandSoft)"/>
-</svg>
-<div class="ribbon-track">
-<div class="shot-slot" style="--i:0"><figure class="shot shot--glass"><img src="photos/hero-contactsheet.jpg" alt="여행 사진 스무 장을 35mm 필름 시트 구도로 채운 콜라주"><figcaption>필름 시트 · 20컷</figcaption></figure></div>
-<div class="shot-slot" style="--i:1"><figure class="shot shot--glass"><img src="photos/hero-polaroid.jpg" alt="여행 사진 스무 장을 폴라로이드 산개 구도로 채운 콜라주"><figcaption>폴라로이드 · 20장</figcaption></figure></div>
-<div class="shot-slot" style="--i:2"><figure class="shot shot--paper"><img src="photos/hero-cross.jpg" alt="운동회 사진 수십 장을 십자가 모양으로 채운 콜라주"><figcaption>모양 · 십자가</figcaption></figure></div>
-<div class="shot-slot" style="--i:3"><figure class="shot shot--glass"><img src="photos/hero-grid.jpg" alt="예배 사진 수백 장을 그리드 구도로 채운 콜라주"><figcaption>그리드 · 500장</figcaption></figure></div>
-<div class="shot-slot" style="--i:4"><figure class="shot shot--glass"><img src="photos/hero-honeycomb.jpg" alt="여행 사진 스무 장을 육각 벌집 구도로 채운 콜라주"><figcaption>육각 벌집 · 20장</figcaption></figure></div>
-<div class="shot-slot" style="--i:5"><figure class="shot shot--glass"><img src="photos/hero-mandala.jpg" alt="여행 사진 스무 장을 방사형 구도로 채운 콜라주"><figcaption>방사형 · 20장</figcaption></figure></div>
-</div>
-<svg class="ribbon-lip" aria-hidden="true" focusable="false"><path class="band-lip"/></svg>
-<figcaption class="sr-only">PICOLLA로 완성한 콜라주 작품 예시 여섯 점</figcaption>
-</figure>
-
 <div class="hero-copy">
-<p class="kicker">Curated in Seconds</p>
-<h1>수많은 순간,<br><span>한 권의 화보.</span></h1>
-<p class="lede">사진 폴더 하나면, 500장이 한 장의 화보가 됩니다.</p>
+<p class="kicker">나의 사진, 나의 한 장</p>
+<h1>사진을 모아,<br><span>한 장으로.</span></h1>
+<p class="lede">휴대폰 사진도, 폴더 속 추억도.<br>최대 500장의 순간을 골라 주세요.<br>균형 잡힌 한 장을 바로 만들어 드립니다.</p>
 <div class="hero-actions">
-<button class="pill primary" id="browse">작품 구경하기<span class="arrow" aria-hidden="true">↓</span></button>
-<button class="linkish" id="demo">예시로 먼저 해보기</button>
-<button class="linkish" id="resume" hidden>작업으로 돌아가기</button>
+<button class="primary" id="start-photos">사진으로 시작하기 <span aria-hidden="true">→</span></button>
+<button class="secondary" id="demo">예시로 해보기</button>
+<button class="text-button" id="resume" hidden>작업으로 돌아가기</button>
 </div>
+<p class="hero-assurance">회원가입 없이 · 원본 사진은 내 기기에 그대로</p>
+</div>
+<figure class="hero-art">
+<div class="hero-art-mat"><img src="showcase/use-sunday-grid.jpg?v=28" alt="한 해의 주일 사진 169장을 행 맞춤 구도로 담은 실제 콜라주" width="1600" height="1067" fetchpriority="high"></div>
+<figcaption><span>169장의 순간을, 한 장의 기록으로</span><button class="text-button" id="browse">작품 둘러보기 <span aria-hidden="true">↓</span></button></figcaption>
+</figure>
 </div>
 
-<div class="hero-stamp" aria-hidden="true">
-<div class="seal"><svg viewBox="0 0 120 120" role="presentation"><defs><path id="seal-ring" d="M60,60 m-45,0 a45,45 0 1,1 90,0 a45,45 0 1,1 -90,0"></path></defs><circle cx="60" cy="60" r="58" fill="none" stroke="rgba(226,200,160,.5)"></circle><circle cx="60" cy="60" r="34" fill="none" stroke="rgba(226,200,160,.34)"></circle><text font-family="Playfair Display,Georgia,serif" font-size="26" fill="#D2B486" text-anchor="middle" dominant-baseline="central">P</text><text font-size="8.4" letter-spacing="3.1" fill="rgba(242,236,225,.68)"><textPath href="#seal-ring">PICOLLA · PHOTO STUDIO · KOREA</textPath></text></svg></div>
-<p>여섯 가지 구도로 <span>완성한 콜라주</span></p>
-</div>
-</div>
-
-<div class="band" data-reveal>
-<p><strong>500장</strong> <span>한 번에 담습니다</span></p>
-<p><strong>27가지</strong> <span>구도로 담습니다</span></p>
-<p><strong>1장</strong> <span>으로 남깁니다</span></p>
+<div class="band">
+<p><strong>사진 넣으면 자동 완성</strong><span>최대 500장, 빠짐없이 담아요</span></p>
+<p><strong>취향대로 다듬기</strong><span>사진집부터 기념 액자까지</span></p>
+<p><strong>한 장으로 나누기</strong><span>고화질로 저장해서 보내요</span></p>
 </div>
 
 <section class="uses" id="uses" aria-labelledby="uses-title">
 <header class="uses-head" data-reveal>
 <p class="eyebrow">이런 걸 만듭니다</p>
-<h2 id="uses-title">같은 폴더에서, 장면마다<br>다른 한 장이 나옵니다.</h2>
+<h2 id="uses-title">사진을 담는 방법은<br>저마다 다르니까요.</h2>
 </header>
 
 <article class="use" data-reveal>
@@ -178,12 +145,18 @@
 <section class="gallery" id="gallery" aria-labelledby="gallery-title">
 <header data-reveal>
 <p class="eyebrow">자랑 갤러리</p>
-<h2 id="gallery-title">사람들이 만든 것</h2>
-<p class="sect-note">올린 작품은 확인을 거쳐 걸립니다.</p>
+<h2 id="gallery-title">당신의 추억도, 여기에.</h2>
+<p class="sect-note">가족의 하루, 함께한 모임, 오래 기억하고 싶은 여행.<br>정성껏 모은 한 장이 누군가에게는 좋은 영감이 됩니다.</p>
+<ul class="gallery-assurances">
+<li><strong>완성작만 직접 선택해요</strong><span>작업에 쓴 원본 사진이나 폴더 전체는 올라가지 않습니다.</span></li>
+<li><strong>공개 동의 후에만 보내요</strong><span>선택한 이미지와 제목, 닉네임, 설명이 전달됩니다.</span></li>
+<li><strong>확인한 뒤 함께 감상해요</strong><span>보내주신 작품은 운영자가 확인한 후 갤러리에 공개합니다.</span></li>
+</ul>
 </header>
 <div class="gallery-grid" id="gallery-grid"></div>
-<p class="gallery-empty" id="gallery-empty" hidden>아직 걸린 작품이 없습니다. 첫 번째로 걸어 보세요.</p>
-<button class="outline" id="share-open">내 작품 자랑하기 <span aria-hidden="true">→</span></button>
+<p class="gallery-empty" id="gallery-empty" role="status" hidden>아직 첫 작품을 기다리고 있어요. 멋진 결과도, 소박한 기록도 환영합니다.</p>
+<button class="secondary" id="gallery-retry" hidden>다시 불러오기</button>
+<button class="outline" id="share-open">내 완성작 소개하기 <span aria-hidden="true">→</span></button>
 </section>
 
 <section class="maker" aria-labelledby="maker-title">
@@ -208,10 +181,11 @@
 </section>
 
 <section class="closing" aria-labelledby="closing-title">
-<h2 id="closing-title" data-reveal>사진 폴더 하나로<br>시작합니다.</h2>
+<h2 id="closing-title" data-reveal>지금, 사진을 골라볼까요?</h2>
+<p class="sect-note">사진 몇 장을 고르거나, 폴더째 가져올 수 있어요.</p>
 <div class="closing-actions" data-reveal>
-<button class="pill primary" data-open-folder>폴더 열기<span class="arrow" aria-hidden="true">→</span></button>
-<button class="linkish" data-pick-photos>사진 고르기<span class="arrow" aria-hidden="true">→</span></button>
+<button class="primary" data-pick-photos>사진 고르기</button>
+<button class="secondary" data-open-folder>폴더에서 가져오기</button>
 </div>
 </section>
 
@@ -224,19 +198,19 @@
 <div class="faq-list" data-reveal>
 <details class="faq-item">
 <summary>불러온 사진이 외부로 유출되거나 서버에 저장되나요?</summary>
-<p>아니요. 사진은 인터넷으로 나가지 않고, 지금 쓰고 계신 기기 안에서만 처리됩니다. 창을 닫으면 그대로 사라지고, 직접 '내 작품 자랑하기'로 올린 완성작만 갤러리에 게시됩니다.</p>
+<p>콜라주를 만드는 원본 사진은 지금 쓰는 기기 안에서 처리합니다. 갤러리에 직접 보내기로 선택한 완성 이미지와 작성한 소개만 서버로 전송됩니다. ‘작품 보관’을 선택하면 원본과 편집 내용을 이 기기의 브라우저에 보관해 다시 수정할 수 있습니다. 브라우저 데이터를 삭제하면 보관본도 지워지므로 완성 이미지는 따로 저장해 주세요.</p>
 </details>
 <details class="faq-item">
 <summary>완성한 콜라주는 어떻게 저장하나요?</summary>
-<p>편집 화면의 "이미지 저장" 버튼으로 PNG 또는 JPEG 파일을 내 컴퓨터나 휴대폰에 바로 내려받습니다. 회원가입이나 로그인은 필요 없습니다.</p>
+<p>편집 화면의 "이미지 저장"을 누르면 PNG 또는 JPEG 파일로 내려받을 수 있습니다. 휴대폰에서는 저장 안내창의 내려받기 또는 공유 기능을 이용하세요. 기기에 따라 다운로드 폴더에 저장될 수 있습니다.</p>
 </details>
 <details class="faq-item">
 <summary>사진은 몇 장까지 넣을 수 있나요?</summary>
-<p>몇 장이든 괜찮습니다. 수백 장이 담긴 폴더를 통째로 불러와도 구도에 맞춰 한 장으로 정리해 드립니다.</p>
+<p>한 작품에 최대 500장까지 담을 수 있습니다. 선택한 사진을 빠짐없이 배치하며, 비슷하거나 선명도가 낮은 사진은 확인 후 직접 제외할 수 있습니다. 준비 시간은 사진 크기와 기기에 따라 달라집니다.</p>
 </details>
 <details class="faq-item">
 <summary>휴대폰에서도 쓸 수 있나요?</summary>
-<p>네. 컴퓨터와 휴대폰 브라우저 모두에서 똑같이 동작합니다. 따로 설치할 앱은 없습니다.</p>
+<p>네. "사진 열기"에서 휴대폰의 사진을 고르거나 파일·폴더를 가져올 수 있습니다. iCloud 등 클라우드에만 있는 사진은 기기로 내려받는 시간이 먼저 필요할 수 있습니다. 홈화면에 추가해 사용할 수도 있습니다.</p>
 </details>
 <details class="faq-item">
 <summary>요금이 드나요?</summary>
@@ -247,48 +221,86 @@
 </section>
 
 <footer class="site-foot">
-<div><strong>PICOLLA</strong><span>사진 폴더 하나로, 한 장의 화보</span></div>
-<p>불러온 사진은 내 기기 밖으로 나가지 않아요. '내 작품 자랑하기'로 직접 올리신 완성작만 갤러리에 올라갑니다.</p>
+<div><strong>PICOLLA</strong><span>사진을 모아, 한 장으로</span></div>
+<p>콜라주에 쓰는 원본 사진은 내 기기에서 처리합니다. '내 완성작 소개하기'에서 공개에 동의해 보내신 이미지와 소개만 운영자 확인 후 갤러리에 공개합니다.</p>
 </footer>
 </section>
 
-<section id="proofs" hidden aria-labelledby="proof-title">
-<div class="section-head"><div><p class="project-name"></p><h1 id="proof-title" tabindex="-1">어떻게 담을까요?</h1></div></div>
-<div id="proof-list"></div><div class="proof-nav" aria-label="구도 비교"><button id="prev-proof">이전 구도</button><output id="proof-position" aria-live="polite">1 / 5</output><button id="next-proof">다음 구도</button></div></section>
 <section id="editor" hidden aria-label="콜라주 편집">
-<div class="edit-bar"><div><button id="back-proofs" class="text-button">구도 다시 보기</button><h1 class="project-name" id="editor-title" tabindex="-1"></h1></div>
-<div id="savebar"><select id="format" aria-label="저장 형식"><option value="png">PNG</option><option value="jpeg">JPEG</option></select><button class="primary" id="save" disabled>이미지 저장</button></div></div>
+<div class="edit-bar">
+<div class="editor-heading"><h1 class="project-name" id="editor-title" tabindex="-1"></h1><span id="editor-count">사진 0장</span></div>
+<div class="editor-actions"><button id="open-layouts" class="secondary">구도 27개 보기</button><div id="savebar"><select id="format" aria-label="저장 형식"><option value="jpeg">JPEG</option><option value="png">PNG</option></select><button class="primary" id="save" disabled>이미지 저장</button></div></div>
+</div>
+<p id="import-result" role="status" hidden></p>
+<div class="workspace-tools">
+<div class="quick-layouts" aria-label="추천 스타일"><button data-quick-layout="grid">사진집</button><button data-quick-layout="frame-walnut">기념 액자</button><button data-quick-layout="exhibition">포스터</button></div>
+<button id="save-project" class="text-button">작품 보관</button>
+</div>
+<p id="layout-summary" class="layout-summary"></p>
+<p id="project-status" class="setting-note" role="status"></p>
+<p id="save-status" role="status"></p>
 <div class="desk"><div class="workmat"><canvas id="preview" aria-label="콜라주 미리보기. 사진을 누르면 위치를 조절할 수 있습니다." hidden></canvas><div class="loupe" id="loupe" hidden aria-hidden="true"><canvas id="loupe-view" width="420" height="420"></canvas><span class="loupe-label" id="loupe-label"></span></div></div>
 <aside class="inspector"><div class="inspector-head"><h2>작품 설정</h2><div><button class="history" id="undo" aria-label="설정 실행 취소" title="설정 실행 취소" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/></svg></button><button class="history" id="redo" aria-label="설정 다시 실행" title="설정 다시 실행" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/></svg></button></div></div><div id="photo-tools" hidden><strong id="photo-name"></strong>
 <label>가로 위치<input type="range" id="crop-x" min="0" max="100" value="50"></label>
 <label>세로 위치<input type="range" id="crop-y" min="0" max="100" value="50"></label>
-<button id="make-lead">첫 사진으로 쓰기</button><button id="uncrop">사진 전체 담기</button><button id="remove-photo">작품에서 빼기</button><button id="close-tools" class="quiet">닫기</button></div>
+<button id="make-lead">대표 사진으로 쓰기</button><button id="uncrop">사진 전체 담기</button><button id="remove-photo">작품에서 빼기</button><button id="close-tools" class="quiet">닫기</button></div>
 <div class="settings" id="settings">
 <section><h2>구도</h2>
-<select id="layout" aria-label="구도"><optgroup label="에디토리얼 · 화보"><option value="mosaic">큰 사진</option><option value="magazine">잡지</option><option value="exhibition">전시 포스터</option><option value="frontpage">신문 1면</option><option value="triptych">3폭 트립틱</option><option value="spread">양면 화보</option></optgroup><optgroup label="아날로그 · 필름"><option value="stack">사진 더미</option><option value="contactsheet">35mm 필름 시트</option><option value="polaroid">폴라로이드</option><option value="filmstrip">영화 필름</option><option value="stamp">우표 시트</option><option value="fandeck">부채꼴 카드</option></optgroup><optgroup label="기하학 · 조형"><option value="shape">모양</option><option value="diagonal">대각선 띠</option><option value="golden">황금비율</option><option value="honeycomb">육각 벌집</option><option value="diamond">마름모 격자</option><option value="mandala">방사형</option></optgroup><optgroup label="격자 · 아카이브"><option value="grid">그리드</option><option value="rows">행 맞춤</option><option value="columns">열 맞춤</option><option value="focus">가운데 강조</option><option value="wall">갤러리 월</option><option value="timeline">타임라인</option></optgroup><optgroup label="액자 · 스튜디오"><option value="frame-gallery">갤러리 프레임</option><option value="frame-gold">골드 라인 프레임</option><option value="frame-walnut">월넛 프레임</option></optgroup></select>
+<select id="layout" aria-label="구도"><optgroup label="에디토리얼 · 화보"><option value="mosaic">큰 사진</option><option value="magazine">잡지</option><option value="exhibition">전시 포스터</option><option value="frontpage">신문 1면</option><option value="triptych">3폭 트립틱</option><option value="spread">양면 화보</option></optgroup><optgroup label="아날로그 · 필름"><option value="stack">사진 더미</option><option value="contactsheet">35mm 필름 시트</option><option value="polaroid">폴라로이드</option><option value="filmstrip">영화 필름</option><option value="stamp">우표 시트</option><option value="fandeck">부채꼴 카드</option></optgroup><optgroup label="기하학 · 조형"><option value="shape">모양</option><option value="diagonal">대각선 띠</option><option value="golden">황금비율</option><option value="honeycomb">육각 벌집</option><option value="diamond">마름모 격자</option><option value="mandala">방사형</option></optgroup><optgroup label="격자 · 아카이브"><option value="grid" selected>그리드</option><option value="rows">행 맞춤</option><option value="columns">열 맞춤</option><option value="focus">가운데 강조</option><option value="wall">갤러리 월</option><option value="timeline">타임라인</option></optgroup><optgroup label="액자 · 스튜디오"><option value="frame-gallery">갤러리 프레임</option><option value="frame-gold">골드 라인 프레임</option><option value="frame-walnut">월넛 프레임</option></optgroup></select>
 <label id="shapes" hidden>모양<select id="shape"><option value="heart">하트</option><option value="circle">원</option><option value="cross">십자가</option><option value="letter">글자</option></select></label>
 <label id="letters" hidden>모양 글자<input id="letter" maxlength="14" value="P"></label></section>
 <section><h2>크기</h2>
-<select id="size" aria-label="작품 크기"><option value="1080,1350">인스타</option><option value="1080,1920">스토리</option><option value="1080,1080">정사각</option><option value="1920,1080">16:9</option><option value="1800,1200" selected>사진 인화</option><option value="1600,1200">4:3</option><option value="2480,3508">A4 세로</option><option value="3508,2480">A4 가로</option></select></section>
-<section class="titles"><h2>제목</h2><input id="title" aria-label="제목" maxlength="80" placeholder="앨범 제목"><input id="subtitle" aria-label="작은 글" maxlength="100" placeholder="날짜 또는 장소">
+<select id="size" aria-label="작품 크기"><option value="1080,1350">인스타</option><option value="1080,1920">스토리</option><option value="1080,1080">정사각</option><option value="1920,1080">16:9</option><option value="3600,2400" selected>고화질 공유 · 3600px</option><option value="4800,3200">고화질 확대 · 4800px</option><option value="6000,4000">큰 작품 · 6000px</option><option value="1800,1200">사진 인화 · 1800px</option><option value="1600,1200">4:3</option><option value="2480,3508">A4 세로</option><option value="3508,2480">A4 가로</option></select></section>
+<section class="titles"><h2>제목</h2><select id="title-style" aria-label="제목 표현"><option value="quiet">작고 단정하게</option><option value="none">사진만 담기</option><option value="poster">제목 강조</option></select><input id="title" aria-label="제목" maxlength="80" placeholder="앨범 제목"><input id="subtitle" aria-label="작은 글" maxlength="100" placeholder="날짜 또는 장소">
 <label>제목 위치<select id="title-placement" aria-label="제목 위치"><option value="bottom">아래</option><option value="top">위</option><option value="center">가운데 (이미지 위)</option></select></label></section>
-<section><label for="gap" class="split">간격 <output id="gap-value">8</output></label><input id="gap" type="range" min="0" max="40" value="8"></section>
-<section><h2>배경</h2><div class="swatches" id="swatches"><label class="custom" id="custom-swatch" title="직접 고르기"><span class="dot" id="custom-dot"></span><span class="plus" aria-hidden="true">+</span><input id="color" type="color" value="#29292c" aria-label="사용자 지정 배경색"></label></div></section>
+<section><label for="gap" class="split">간격 <output id="gap-value">4</output></label><input id="gap" type="range" min="0" max="40" value="4"></section>
+<section><h2><label for="backdrop">작품 배경</label></h2><select id="backdrop"><option id="backdrop-theme" value="theme" disabled hidden>구도 전용 배경</option><option value="color">단색</option><option value="studio-warm">웜 스튜디오</option><option value="studio-blue">블루 스튜디오</option><option value="transparent">투명</option></select><p id="backdrop-note" class="setting-note" hidden></p><div class="swatches" id="swatches"><label class="custom" id="custom-swatch" title="직접 고르기"><span class="dot" id="custom-dot"></span><span class="plus" aria-hidden="true">+</span><input id="color" type="color" value="#f3eee1" aria-label="사용자 지정 배경색"></label></div></section>
 <section><h2>분위기</h2><div class="choices moods" id="filter-tiles"></div>
 <select id="filter" hidden><option value="none">원본</option><option value="sepia(.32) saturate(.82)">세피아</option><option value="grayscale(1)">흑백</option><option value="contrast(1.16) saturate(.75)">영화</option></select></section>
-<section><h2>옵션</h2><div class="options"><label><input type="checkbox" id="shadow"> 그림자</label><label><input type="checkbox" id="date"> 날짜 인쇄</label><label><input type="checkbox" id="sort"> 수정 날짜순</label></div><button id="reset" class="reset">↶ &nbsp; 처음 상태로</button></section>
+<section><h2>사진 배치</h2><select id="arrangement" aria-label="사진 순서"><option value="color">색감이 어울리게</option><option value="input">불러온 순서대로</option></select><label class="option-line"><input id="feature-lead" type="checkbox" checked> 대표 사진을 조금 크게</label></section>
+<section><h2>옵션</h2><div class="options"><label><input type="checkbox" id="shadow"> 그림자</label><label><input type="checkbox" id="date"> 날짜 인쇄</label><label><input type="checkbox" id="sort"> 날짜순 (촬영일 우선)</label></div><button id="reset" class="reset">설정만 처음으로</button></section>
 </div>
 </aside></div></section>
-<section class="library" id="library" hidden aria-label="사진함"><div class="library-head"><h2 id="count">사진 0장</h2><button class="quiet" id="add">사진 고르기</button></div>
+<section class="library" id="library" hidden aria-label="사진함"><div class="library-head"><h2 id="count">사진 0장</h2><button class="secondary" id="add">사진 더하기</button></div>
+<div class="review-toolbar"><button id="review-photos" class="secondary">사진 살펴보기</button><button id="restore-reviewed" class="text-button" hidden>제외한 사진 되돌리기</button><p id="photo-review-status" role="status">사진을 눌러 대표 사진이나 잘라낼 위치를 바꿀 수 있어요.</p></div>
 <div id="folder-summary" aria-label="최근 불러온 폴더의 사진 수" hidden></div>
 <ul id="photos" aria-label="콜라주에 포함된 사진"></ul>
 
 </section><p id="status" role="status"></p><button id="restore-photo" class="text-button" hidden>사진 되돌리기</button></main>
 <dialog id="folder-dialog" aria-labelledby="import-title">
 <form method="dialog"><button aria-label="닫기">×</button></form>
-<h2 id="import-title">폴더 열기</h2>
-<p>폴더를 선택하면 브라우저가 폴더 전체에 접근할지 묻습니다. 사진을 불러오려면 권한을 허용해 주세요. 허용하면 이미지 파일만 처리합니다.</p>
-<button id="choose-folder">폴더 선택</button>
+<h2 id="import-title">어디에서 가져올까요?</h2>
+<p id="import-mode-label">새 작품에 담을 사진을 골라 주세요.</p>
+<div class="import-choices">
+<button id="choose-photos" class="primary"><strong>사진 고르기</strong><span>휴대폰 사진 보관함 또는 이미지 파일</span></button>
+<button id="choose-folder" class="secondary"><strong>폴더에서 가져오기</strong><span>파일 앱이나 컴퓨터의 사진 폴더</span></button>
+</div>
+<p class="dialog-note">사진·폴더 접근을 물으면 선택한 항목의 접근을 허용해 주세요. 원본 사진은 바꾸지 않습니다. iCloud 사진은 기기로 내려받는 시간이 필요할 수 있어요.</p>
+</dialog>
+<dialog id="import-progress" aria-labelledby="import-heading" aria-describedby="import-detail">
+<h2 id="import-heading">사진을 준비하고 있어요</h2>
+<p id="import-detail">선택한 사진을 기다리는 중입니다.</p>
+<progress id="import-meter" max="100" aria-label="사진 불러오기 진행률"></progress>
+<div class="import-numbers"><span id="import-count" role="status"></span><span id="import-elapsed"></span></div>
+<button id="cancel-import" class="secondary">취소</button>
+</dialog>
+<dialog id="reset-project-dialog" aria-labelledby="reset-project-title">
+<h2 id="reset-project-title">새로 시작할까요?</h2>
+<p>현재 작업의 사진과 설정을 모두 비웁니다. 원본 사진과 이미 저장한 파일은 그대로 남습니다.</p>
+<p class="dialog-note">아직 저장하지 않은 작품이 있다면 먼저 저장해 주세요.</p>
+<div class="start-actions"><form method="dialog"><button value="cancel">계속 작업하기</button></form><button id="confirm-reset-project" class="primary" type="button">비우고 새로 시작</button></div>
+</dialog>
+<dialog id="layout-dialog" aria-labelledby="layout-dialog-title">
+<div class="dialog-heading"><div><h2 id="layout-dialog-title">모든 구도</h2><p>원하는 모양을 누르면 바로 적용됩니다.</p></div><form method="dialog"><button aria-label="닫기">×</button></form></div>
+<div id="layout-filters" aria-label="구도 분류"></div>
+<div id="layout-options"></div>
+</dialog>
+<dialog id="export-dialog" aria-labelledby="export-title">
+<form method="dialog"><button aria-label="닫기">×</button></form>
+<h2 id="export-title">작품이 준비됐어요</h2>
+<img id="export-preview" alt="저장할 콜라주" hidden>
+<p id="export-note">이미지를 내려받거나 공유해서 간직하세요. 휴대폰에서는 다운로드 폴더에 저장될 수 있습니다.</p>
+<div class="start-actions"><a id="download-export" class="primary" download="PICOLLA.png">이미지 내려받기</a><button id="share-export" class="secondary" hidden>공유하기</button></div>
 </dialog>
 <dialog id="folder-review" aria-labelledby="review-name"><form method="dialog">
 <h2 id="review-name"></h2><p id="review-counts"></p>
@@ -297,22 +309,31 @@
 </form></dialog>
 <dialog id="share-dialog" aria-labelledby="share-title">
 <form method="dialog" class="share-close"><button aria-label="닫기">×</button></form>
-<h2 id="share-title">내 작품 자랑하기</h2>
-<p class="share-lede">올린 작품은 확인을 거쳐 갤러리에 걸립니다. 사진은 긴 변 2400px로 줄여서 올라갑니다.</p>
+<h2 id="share-title">나의 한 장을 소개해요</h2>
+<p class="share-lede">저장한 완성작 한 장을 골라 주세요. 아래 미리보기의 이미지와 작성한 소개만 보내며, 운영자가 확인한 뒤 공개합니다. 원본 사진 묶음은 전송하지 않습니다.</p>
 <form id="share-form" class="share-form">
 <label class="share-pick" id="share-pick">
-<span id="share-pick-label">사진 고르기</span>
+<span id="share-pick-label">저장한 완성작 고르기</span>
 <input id="share-file" type="file" accept="image/jpeg,image/png,image/webp" required>
 </label>
-<img id="share-preview" alt="" hidden>
+<img id="share-preview" alt="갤러리에 보낼 완성작 미리보기" hidden>
 <label>작품 제목<input id="share-title-input" name="title" maxlength="60" required placeholder="예: 2026 겨울 수련회"></label>
 <label>이름 (닉네임)<input id="share-maker" name="maker" maxlength="30" required placeholder="갤러리에 보일 이름"></label>
 <label>한 줄 설명<input id="share-note" name="note" maxlength="120" placeholder="어떤 사진인지 한 줄로"></label>
-<label class="share-consent"><input id="share-consent" type="checkbox" required> 갤러리에 공개해도 됩니다</label>
-<button type="submit" class="primary" id="share-submit">올리기</button>
+<label class="share-consent"><input id="share-consent" type="checkbox" required> 선택한 완성작과 소개를 공개하는 데 동의합니다</label>
+<button type="submit" class="primary" id="share-submit">완성작 보내기</button>
 <p class="share-status" id="share-status" role="status"></p>
 </form>
 </dialog>
+<dialog id="photo-review-dialog" aria-labelledby="photo-review-title">
+<div class="dialog-heading"><div><h2 id="photo-review-title">남길 순간을 골라 보세요</h2><p>추천은 참고만 해 주세요. 사진의 의미는 직접 정할 수 있어요.</p></div><form method="dialog"><button aria-label="닫기">×</button></form></div>
+<p class="dialog-note">사진을 누르면 원본을 크게 볼 수 있어요. 제외해도 원본 파일은 바뀌지 않습니다.</p>
+<p id="review-empty">지금은 제외를 추천할 사진이 없어요. 사진함에서 직접 골라 편집할 수 있어요.</p><div id="review-list"></div>
+<div class="dialog-actions"><button id="keep-all" class="secondary">모두 그대로 담기</button><button id="apply-review" class="primary">선택한 사진 빼기</button></div>
+</dialog>
+<dialog id="inspect-photo" aria-labelledby="inspect-name"><form method="dialog"><button aria-label="닫기">×</button></form><h2 id="inspect-name"></h2><img id="inspect-image" alt="확인할 원본 사진"></dialog>
+<dialog id="save-project-dialog" aria-labelledby="save-project-title"><form method="dialog"><button aria-label="닫기">×</button></form><h2 id="save-project-title">다음에도 이어서 만들어요</h2><label class="project-name-label">작품 이름<input id="project-name-input" maxlength="80"></label><p id="project-save-note" class="dialog-note" role="status"></p><button id="confirm-save-project" class="primary">이 브라우저에 보관</button></dialog>
+<dialog id="projects-dialog" aria-labelledby="projects-title"><div class="dialog-heading"><h2 id="projects-title">내 작품</h2><form method="dialog"><button aria-label="닫기">×</button></form></div><p id="projects-status" class="dialog-note" role="status"></p><div id="projects-list"></div></dialog>
 <input id="directory" type="file" webkitdirectory multiple hidden>
 
 <input id="files" type="file" accept="image/*" multiple hidden>

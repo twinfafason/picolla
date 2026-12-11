@@ -1,0 +1,164 @@
+{
+  "base": "https://picolla-ux-review.with4him.workers.dev",
+  "verifiedAssets": [
+    {
+      "name": "photo-engine.js",
+      "sha256": "7619098e88eb3224f110907780fd5e2af3c1c96cb80a444961af4f91d6a594aa"
+    },
+    {
+      "name": "workspace.js",
+      "sha256": "662bfb904d13e02588ac56d0eb4510db1cc34d63e2c4f562fcd6748f8a12da4c"
+    },
+    {
+      "name": "style.css",
+      "sha256": "cd174bb88f3f8ac16727b3ed7f8ba7280a24a68483a5c5c372d280d069aa0e2a"
+    },
+    {
+      "name": "app.js",
+      "sha256": "e06b9a11173c42b2cbd2f6ccbd58ffabc1f126360a576caedbc5971d9ac7d845"
+    },
+    {
+      "name": "face-worker.js",
+      "sha256": "1ad54ff10cd49e20aa28504558cc8986e38084c7ec8be6dfd98351861d8d16f2"
+    },
+    {
+      "name": "vendor/mediapipe/face.tflite",
+      "sha256": "b4578f35940bf5a1a655214a1cce5cab13eba73c1297cd78e1a04c2380b0152f"
+    },
+    {
+      "name": "vendor/mediapipe/vision.js",
+      "sha256": "43c65a77825c5d5af7456d4781a64cd15cb3e53f479ff1f923c12b5adecf2b44"
+    },
+    {
+      "name": "vendor/mediapipe/wasm/vision_wasm_internal.wasm",
+      "sha256": "cb3ec20026a9aecc2a81a93c25630ceb5389297ddb7a5f0bd61dd09cde606b9b"
+    },
+    {
+      "name": "showcase/layout-columns.jpg",
+      "sha256": "a105be6ff96322079386a6e26a733da0183228c13e4377bf1cc3a48e4412835e"
+    },
+    {
+      "name": "showcase/layout-diagonal.jpg",
+      "sha256": "88faabc0e821b370a294a9234bc13f95074ef7ce5e3db83aecea53b1a7be68d3"
+    },
+    {
+      "name": "showcase/layout-contactsheet.jpg",
+      "sha256": "0408a362fd8b98a7eab969f64836295525414976e2b64fc0453f001c203dcef2"
+    },
+    {
+      "name": "vendor/mediapipe/wasm/vision_wasm_nosimd_internal.wasm",
+      "sha256": "924274fcd5ac8985f6570a8573e7971b7bd2d580ba1b8f3beb0ba8f95db6347c"
+    },
+    {
+      "name": "showcase/layout-diamond.jpg",
+      "sha256": "2498e8d59a2316cf115e808868df9f43bbbe26287cf18bebf8cb2ec187b51f9f"
+    },
+    {
+      "name": "showcase/layout-exhibition.jpg",
+      "sha256": "03f8d970be1a5d4329f98b78398e1493c27b99212b21fdfc6ad41bbdb3b43c42"
+    },
+    {
+      "name": "showcase/layout-fandeck.jpg",
+      "sha256": "52f22514ffdc9084fda3b5a3eefe360a71141887723507d339d438135f40c5dc"
+    },
+    {
+      "name": "showcase/layout-filmstrip.jpg",
+      "sha256": "a1abc8f24eac09d61fb412f998628802ecc54b02307aaebd51c51de2f5e0df48"
+    },
+    {
+      "name": "showcase/layout-frame-gallery.jpg",
+      "sha256": "4f6823931b9a9ab67b9f1f955e08834cd99173c2d5e5b7c4cc72cb5140c5fb9a"
+    },
+    {
+      "name": "showcase/layout-frame-walnut.jpg",
+      "sha256": "c0deb4da1e83970bc4fe8dcb335e58cc7fe7978d562d4d905fa90b32626af8d3"
+    },
+    {
+      "name": "showcase/layout-frame-gold.jpg",
+      "sha256": "ba0c0e1e92a6a1063d4c05f6304089a2c285cacf1396d4711c6c624817cd6aa7"
+    },
+    {
+      "name": "showcase/layout-focus.jpg",
+      "sha256": "34d61a40ba29cb4ce39ef67d0be4dc2da73728b19d262add2944039bb7d599c7"
+    },
+    {
+      "name": "showcase/layout-honeycomb.jpg",
+      "sha256": "bcbccfcbdd99d5ed0d233a4040c66193a17ee8cab3b2c2555a1792b74b888e9a"
+    },
+    {
+      "name": "showcase/layout-frontpage.jpg",
+      "sha256": "1af7f9672387f9eb5c989f1bdfce006654d6d42aceb6c4f080791cbc7635ded7"
+    },
+    {
+      "name": "showcase/layout-golden.jpg",
+      "sha256": "0a630409d1b043957f1b1a5483195431df190cdc1284d855da00c6ca8fa0fe9d"
+    },
+    {
+      "name": "showcase/layout-grid.jpg",
+      "sha256": "2ee2ca0b97ccb86f6757f8738e84fcce2bb12251bc0b1779bfb6265263fddd7a"
+    },
+    {
+      "name": "showcase/layout-mosaic.jpg",
+      "sha256": "2ee2ca0b97ccb86f6757f8738e84fcce2bb12251bc0b1779bfb6265263fddd7a"
+    },
+    {
+      "name": "showcase/layout-mandala.jpg",
+      "sha256": "229192daadf74cd772b7d35b5fc932c894d8e1cfbdd9d03db15d246c8fada4ee"
+    },
+    {
+      "name": "showcase/layout-photomosaic.jpg",
+      "sha256": "53c06d637db87a79a4d3d9034d7201e438211b1e2782433902ad86fddb00bd25"
+    },
+    {
+      "name": "showcase/layout-magazine.jpg",
+      "sha256": "16e45b424f3f474d582430bcf5c0f1a20093f1b084941193bb6aa91cf351a477"
+    },
+    {
+      "name": "showcase/layout-shape.jpg",
+      "sha256": "f3f195da6842f610bc53801da8c1287b78c00d8dd5ad61e6184d417d227de6a1"
+    },
+    {
+      "name": "showcase/layout-polaroid.jpg",
+      "sha256": "fb060a908f894f3b081450534cb512ed18a77f2e841829c4e1b633faec6af46b"
+    },
+    {
+      "name": "showcase/layout-spread.jpg",
+      "sha256": "86dec493e0e84c9339083412e5770ee150070a2e6df18da7b2c4f29c9ccd55cc"
+    },
+    {
+      "name": "showcase/layout-rows.jpg",
+      "sha256": "b4bc95876bc9dbf47fc7d59192cc1bc63155a0fbda02b87d1154395ce8f1cfd4"
+    },
+    {
+      "name": "showcase/layout-stack.jpg",
+      "sha256": "e198ff6656964cdb36777ab7077a328d80f53ce64fa47d5afd72c07ff2464aff"
+    },
+    {
+      "name": "showcase/layout-triptych.jpg",
+      "sha256": "20726aa11e99ad2d1b9e38bc12b5e8c0728c461a21e33dcb3bd911c55fd6b7b5"
+    },
+    {
+      "name": "showcase/layout-timeline.jpg",
+      "sha256": "46d7b1d77be769ccbc669405e2de38c9fb88d59c673cc58ddf9535c1adc7f3ee"
+    },
+    {
+      "name": "showcase/layout-stamp.jpg",
+      "sha256": "23f247947ed02efb68287988386c381bd0388dc375fb8cde5cac2cd119c515d7"
+    },
+    {
+      "name": "showcase/layout-wall.jpg",
+      "sha256": "9678ca26fc55e6c574cbd2a109ddd8bd5fe3b37004d530be93722747be9da877"
+    }
+  ],
+  "productionUnchangedSha256": "44f2f636d6499a285dc0fec7b50bb36626b4d457ed1a109dd3a0cf16a2e9ffcd",
+  "sampleCount": 20,
+  "faceAnalysisCompleted": true,
+  "saveReloadRestore": true,
+  "jpeg": {
+    "bytes": 2385791,
+    "width": 3600,
+    "height": 2400
+  },
+  "noPageErrors": true,
+  "noPhotoUploads": true
+}
