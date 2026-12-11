@@ -28,7 +28,7 @@
     '작업 메뉴': 'Workspace menu',
     '둘러보기 메뉴 열기': 'Open the section menu',
     '콜라주 예시': 'Examples',
-    '구도 서른': 'Thirty layouts',
+    '30가지 구도': '30 layouts',
     '자랑 갤러리': 'Gallery',
     '자주 묻는 질문': 'FAQ',
     '언어': 'Language',
@@ -38,10 +38,15 @@
     '사진을 모아,': 'Gather your photos,',
     '한 장으로.': 'into one print.',
     '수백 장의 순간이 한 장의 화보가 됩니다.': 'Hundreds of moments become a single spread.',
-    '서른 가지 구도, 사진은 이 기기 안에서만.': 'Thirty layouts — and your photos stay on this device.',
+    '30가지 구도, 사진은 이 기기 안에서만.': '30 layouts — and your photos stay on this device.',
+    '사진이 어디로 가는지, 한 작품에 몇 장까지 담기는지, 저장은 어떻게 하는지 먼저 확인해 보세요. 더 궁금한 점은 아래 ‘만든 사람에게’에서 적어 주시면 답해 드립니다.':
+      'Find out where your photos go, how many fit in one piece, and how saving works. For anything else, write to the maker below.',
     '예시로 먼저 해보기': 'Try with a sample first',
     '작업으로 돌아가기': 'Back to the editor',
     '작품 둘러보기': 'Browse the gallery',
+    '원본 사진은 기기에서만 처리합니다': 'Your original photos are processed only on this device',
+    '한 작품 500장까지': 'Up to 500 photos per piece',
+    '무료': 'Free',
     '원본 사진은 기기에서만 처리합니다 · 한 작품 500장까지 · 무료':
       'Originals stay on your device · Up to 500 photos per piece · Free',
     '아래로 살펴보기': 'Scroll to explore',
@@ -294,10 +299,15 @@
     '모든 구도': 'All layouts',
     '원하는 모양을 누르면 바로 적용됩니다.': 'Tap a layout to apply it right away.',
     '작품이 준비됐어요': 'Your piece is ready',
-    '이미지를 내려받거나 공유해서 간직하세요. 휴대폰에서는 다운로드 폴더에 저장될 수 있습니다.':
-      'Download or share the image to keep it. On a phone it may land in your Downloads folder.',
+    '이미지를 내려받거나 공유해서 간직하세요.':
+      'Download or share the image to keep it.',
     '이미지 내려받기': 'Download image',
     '공유하기': 'Share',
+    '사진 앱에 저장': 'Save to Photos',
+    '기기에 파일로 저장': 'Save a file',
+    '‘사진 앱에 저장’을 누르면 공유 시트가 열립니다.': 'Tap “Save to Photos” to open the share sheet.',
+    '아이폰에서는 ‘사진 앱에 저장’을 누른 뒤 공유 시트에서 ‘이미지 저장’을 고르세요. 미리보기 이미지를 길게 눌러 ‘사진에 저장’을 골라도 됩니다.':
+      'On iPhone, tap “Save to Photos” and choose “Save image” in the share sheet. You can also press and hold the preview and choose “Save to Photos”.',
     '하위 폴더 사진 포함': 'Include photos in subfolders',
     '나의 한 장을 소개해요': 'Share your piece',
     '저장한 완성작 한 장을 골라 주세요. 아래 미리보기의 이미지와 작성한 소개만 보내며, 운영자가 확인한 뒤 공개합니다. 원본 사진 묶음은 전송하지 않습니다.':
@@ -513,6 +523,10 @@
       vars => `One piece holds up to ${vars.max} photos. You chose ${vars.n}. Please choose again within 500. Your current work is unchanged.`,
     '선명하게 저장할 원본 사진을 준비하고 있어요… {done} / {total}장':
       vars => `Preparing full-resolution photos for a sharp save… ${vars.done} / ${vars.total}`,
+    '완성된 한 장을 만드는 중…': 'Making the finished print…',
+    '한 장으로 담기 좋게 원본 사진을 선명하게 준비하고 있어요… {done} / {total}':
+      vars => `Getting the photos sharp for one print… ${vars.done} / ${vars.total}`,
+    '완성된 한 장이 준비됐습니다. 저장 방법을 고르세요.': 'Your finished print is ready. Choose how to save it.',
     '얼굴 위치 확인 {done} / {total}장 · 지금도 편집하고 저장할 수 있어요':
       vars => `Checking faces ${vars.done} / ${vars.total} · you can still edit and save`,
     '사진 살펴보기 · 추천 {n}장': vars => `Review photos · ${vars.n} suggested`,

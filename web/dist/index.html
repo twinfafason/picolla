@@ -15,10 +15,10 @@
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,300;0,400;0,500;0,600;1,300;1,400&family=Noto+Serif+KR:wght@200;300;400;500;600&display=swap">
-<link rel="stylesheet" href="style.css?v=38">
-<script src="i18n.js?v=1" defer></script>
+<link rel="stylesheet" href="style.css?v=39">
+<script src="i18n.js?v=2" defer></script>
 <script src="photo-engine.js?v=2" defer></script>
-<script src="app.js?v=35" defer></script>
+<script src="app.js?v=36" defer></script>
 <script src="workspace.js?v=4" defer></script>
 <script src="showcase.js?v=5" defer></script>
 <script src="hero.js?v=7" defer></script></head>
@@ -37,7 +37,7 @@
 <button class="pickle-brand" id="pickle-home" type="button">PICOLLA</button>
 <div class="pickle-links">
 <a class="pickle-link" href="#uses">콜라주 예시</a>
-<a class="pickle-link" href="#layouts">구도 서른</a>
+<a class="pickle-link" href="#layouts">30가지 구도</a>
 <a class="pickle-link" href="#gallery">자랑 갤러리</a>
 <a class="pickle-link" href="#faq-title">자주 묻는 질문</a>
 </div>
@@ -46,7 +46,7 @@
 <button class="pickle-menu" id="hero-menu" type="button" aria-label="둘러보기 메뉴 열기" aria-expanded="false" aria-controls="hero-menu-panel"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
 <div class="pickle-menu-panel" id="hero-menu-panel" hidden>
 <a class="pickle-link" href="#uses">콜라주 예시</a>
-<a class="pickle-link" href="#layouts">구도 서른</a>
+<a class="pickle-link" href="#layouts">30가지 구도</a>
 <a class="pickle-link" href="#gallery">자랑 갤러리</a>
 <a class="pickle-link" href="#faq-title">자주 묻는 질문</a>
 </div>
@@ -67,7 +67,7 @@
 <div class="pickle-cta">
 <p class="pickle-kicker">사진 콜라주 스튜디오</p>
 <h1>사진을 모아,<br><em>한 장으로.</em></h1>
-<p class="pickle-lede">수백 장의 순간이 한 장의 화보가 됩니다.<br>서른 가지 구도, 사진은 이 기기 안에서만.</p>
+<p class="pickle-lede">수백 장의 순간이 한 장의 화보가 됩니다.<br>30가지 구도, 사진은 이 기기 안에서만.</p>
 <div class="pickle-actions">
 <button class="pickle-launch" id="start-photos" type="button">사진 열기 <span aria-hidden="true">→</span></button>
 <button class="pickle-demo" id="demo" type="button">예시로 먼저 해보기</button>
@@ -76,7 +76,7 @@
 </div>
 </div>
 <div class="pickle-foot">
-<p class="pickle-trust">원본 사진은 기기에서만 처리합니다 · 한 작품 500장까지 · 무료</p>
+<p class="pickle-trust"><span>원본 사진은 기기에서만 처리합니다</span><span>한 작품 500장까지</span><span>무료</span></p>
 <a class="pickle-scroll" href="#uses">아래로 살펴보기 <span class="pickle-scroll-dot" aria-hidden="true">↓</span></a>
 </div>
 </section>
@@ -229,6 +229,7 @@
 <header data-reveal>
 <p class="eyebrow">자주 묻는 질문</p>
 <h2 id="faq-title">시작하기 전에</h2>
+<p class="faq-lede">사진이 어디로 가는지, 한 작품에 몇 장까지 담기는지, 저장은 어떻게 하는지 먼저 확인해 보세요. 더 궁금한 점은 아래 ‘만든 사람에게’에서 적어 주시면 답해 드립니다.</p>
 </header>
 <div class="faq-list" data-reveal>
 <details class="faq-item">
@@ -286,7 +287,7 @@
 <select id="size" aria-label="작품 크기"><option value="1080,1350">인스타</option><option value="1080,1920">스토리</option><option value="1080,1080">정사각</option><option value="1920,1080">16:9</option><option value="3600,2400" selected>고화질 공유 · 3600px</option><option value="4800,3200">고화질 확대 · 4800px</option><option value="6000,4000">큰 작품 · 6000px</option><option value="1800,1200">사진 인화 · 1800px</option><option value="1600,1200">4:3</option><option value="2480,3508">A4 세로</option><option value="3508,2480">A4 가로</option></select></section>
 <section class="titles"><h2>제목</h2><select id="title-style" aria-label="제목 표현"><option value="quiet">작고 단정하게</option><option value="none">사진만 담기</option><option value="poster">제목 강조</option></select><input id="title" aria-label="제목" maxlength="80" placeholder="앨범 제목"><input id="subtitle" aria-label="작은 글" maxlength="100" placeholder="날짜 또는 장소">
 <label>제목 위치<select id="title-placement" aria-label="제목 위치"><option value="bottom">아래</option><option value="top">위</option><option value="center">가운데 (이미지 위)</option></select></label></section>
-<section><label for="gap" class="split">간격 <output id="gap-value">4</output></label><input id="gap" type="range" min="0" max="40" value="4"></section>
+<section><label for="gap" class="split">간격 <output id="gap-value">8</output></label><input id="gap" type="range" min="0" max="40" value="8"></section>
 <section><h2><label for="backdrop">작품 배경</label></h2><select id="backdrop"><option id="backdrop-theme" value="theme" disabled hidden>구도 전용 배경</option><option value="color">단색</option><optgroup label="스튜디오 배경"><option value="studio-espresso">웜 에스프레소</option><option value="studio-burgundy">다크 버건디</option><option value="studio-midnight">미드나잇 블루</option><option value="studio-emerald">다크 에메랄드</option><option value="studio-gold">앤티크 골드</option></optgroup><option value="transparent">투명</option></select><p id="backdrop-note" class="setting-note" hidden></p><div class="swatches" id="swatches"><label class="custom" id="custom-swatch" title="직접 고르기"><span class="dot" id="custom-dot"></span><span class="plus" aria-hidden="true">+</span><input id="color" type="color" value="#f3eee1" aria-label="사용자 지정 배경색"></label></div><p class="setting-note" id="backdrop-current"></p></section>
 <section><h2>분위기</h2><div class="choices moods" id="filter-tiles"></div>
 <select id="filter" hidden><option value="none">원본</option><option value="sepia(.32) saturate(.82)">세피아</option><option value="grayscale(1)">흑백</option><option value="contrast(1.16) saturate(.75)">영화</option></select></section>
@@ -332,8 +333,9 @@
 <form method="dialog"><button aria-label="닫기">×</button></form>
 <h2 id="export-title">작품이 준비됐어요</h2>
 <img id="export-preview" alt="저장할 콜라주" hidden>
-<p id="export-note">이미지를 내려받거나 공유해서 간직하세요. 휴대폰에서는 다운로드 폴더에 저장될 수 있습니다.</p>
-<div class="start-actions"><a id="download-export" class="primary" download="PICOLLA.png">이미지 내려받기</a><button id="share-export" class="secondary" hidden>공유하기</button></div>
+<p id="export-note">이미지를 내려받거나 공유해서 간직하세요.</p>
+<div class="start-actions export-actions"><button id="share-export" class="primary" hidden>사진 앱에 저장</button><a id="download-export" class="secondary" download="PICOLLA.png">이미지 내려받기</a></div>
+<p id="export-hint" class="export-hint" hidden>아이폰에서는 ‘사진 앱에 저장’을 누른 뒤 공유 시트에서 ‘이미지 저장’을 고르세요. 미리보기 이미지를 길게 눌러 ‘사진에 저장’을 골라도 됩니다.</p>
 </dialog>
 <dialog id="folder-review" aria-labelledby="review-name"><form method="dialog">
 <h2 id="review-name"></h2><p id="review-counts"></p>

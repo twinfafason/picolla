@@ -225,22 +225,64 @@ function heroGrid(items, w, h) {
   const {columns, rows, surplus} = best
   const cellW = w / columns, cellH = h / rows
   const lastRow = columns - surplus                 // 마지막 줄에 놓는 사진 수
+  // 마지막 줄도 칸 폭은 그대로 두고, 남는 칸을 그 줄의 사진들이 한 칸씩 더 차지하게
+  // 나눠 가진다. 사진 크기가 들쭉날쭉해지지 않고 격자선이 끝까지 반듯하게 맞는다.
+  const lastBase = Math.floor(columns / Math.max(1, lastRow))
+  const lastExtra = columns - lastBase * Math.max(1, lastRow)
   const tiles = [{photo: items[0], x: 0, y: 0, w: cellW * 2, h: cellH * 2}]
   let index = 1
   for (let row = 0; row < rows; row++) {
     const wide = row === rows - 1
     const from = row < 2 ? 2 : 0                    // 위 두 줄은 대표 사진이 차지
     const to = wide ? lastRow : columns
-    const span = wide ? w / Math.max(1, lastRow) : cellW
-    for (let col = from; col < to; col++) {
-      tiles.push({photo: items[index++], x: col * span, y: row * cellH, w: span, h: cellH})
+    if (wide) {
+      let x = 0
+      for (let col = 0; col < to; col++) {
+        const span = cellW * (lastBase + (col < lastExtra ? 1 : 0))
+        tiles.push({photo: items[index++], x, y: row * cellH, w: span, h: cellH})
+        x += span
+      }
+    } else {
+      for (let col = from; col < to; col++) {
+        tiles.push({photo: items[index++], x: col * cellW, y: row * cellH, w: cellW, h: cellH})
+      }
     }
   }
   return index === n && tiles.length === n ? tiles : uniformGrid(items, w, h)
 }
 
 function memoryWall(items, w, h) {
-  return element('feature-lead')?.checked ? heroGrid(items, w, h) : uniformGrid(items, w, h)
+  return element('feature-lead')?.checked ? heroGrid(items, w, h) : cleanGrid(items, w, h)
+}
+
+// 정갈한 격자: 모든 줄의 높이와 칸 폭이 같아 세로줄이 반듯하게 맞는다. 줄마다 사진
+// 수가 달라지면(base/base+1) 칸 크기가 들쭉날쭉해져 어수선해지므로, 사진이 덜 차는
+// 마지막 줄만 폭을 나눠 꽉 채우고 나머지 줄은 정확한 격자로 둔다.
+function cleanGrid(items, w, h) {
+  const n = items.length
+  if (!n || w <= 0 || h <= 0) return []
+  const ideal = Math.sqrt(n * w / h)
+  let best = null
+  for (let columns = Math.max(1, Math.round(ideal) - 6); columns <= Math.round(ideal) + 6; columns++) {
+    const rows = Math.ceil(n / columns)
+    const left = n - Math.floor(n / columns) * columns
+    const cellAspect = (w / columns) / (h / rows)
+    const score = Math.abs(Math.log(cellAspect)) + (left ? Math.log(columns / left) * .45 : 0)
+    if (!best || score < best.score) best = { columns, rows, score }
+  }
+  const columns = best.columns, rows = best.rows
+  const cellH = h / rows
+  const tiles = []
+  let index = 0
+  for (let row = 0; row < rows; row++) {
+    const count = Math.min(columns, n - row * columns)
+    if (count <= 0) break
+    const width = w / count
+    for (let col = 0; col < count; col++) {
+      tiles.push({ photo: items[index++], x: col * width, y: row * cellH, w: width, h: cellH })
+    }
+  }
+  return tiles
 }
 
 // 행 맞춤(rows)·열 맞춤(columns): 사진 비율로 줄을 나누고, 그 줄들을 캔버스
@@ -568,8 +610,13 @@ function balancedColumns(count, w, h) {
 function drawExhibition(ctx, w, h, ordered, source) {
   const unit = Math.min(w, h)
   const mat = Math.round(unit * .105)
-  const foot = Math.round(unit * .175)
-  const win = { x: mat, y: mat, w: w - mat * 2, h: h - mat - foot }
+  // 제목이 있으면 그 자리(위·아래)에 매트 여백을 남기고, 없으면 사방 매트를 같게 둔다.
+  const plan = titlePlan({
+    ...source,
+    title: source.titleStyle === 'none' ? '' : (source.title || projectName || L(exampleProject ? '예시 콜라주' : '나의 콜라주')),
+    subtitle: source.titleStyle === 'none' ? '' : (source.subtitle.trim() || ordered.length + (ordered.length === 1 ? ' MOMENT' : ' MOMENTS'))
+  }, unit, Math.round(unit * .175))
+  const win = { x: mat, y: mat + plan.top, w: w - mat * 2, h: h - mat * 2 - plan.top - plan.bottom }
   ctx.save()
   ctx.fillStyle = '#F7F3EA'
   ctx.fillRect(0, 0, w, h)
@@ -596,21 +643,19 @@ function drawExhibition(ctx, w, h, ordered, source) {
   ctx.strokeRect(win.x - ring * 2.5, win.y - ring * 2.5, win.w + ring * 5, win.h + ring * 5)
   ctx.strokeStyle = 'rgba(44,39,31,.28)'
   ctx.strokeRect(unit * .0175 + line / 2, unit * .0175 + line / 2, w - unit * .035 - line, h - unit * .035 - line)
-  const caption = source.titleStyle === 'none' ? '' : (source.title || projectName || L(exampleProject ? '예시 콜라주' : '나의 콜라주')).trim()
-  const meta = source.titleStyle === 'none' ? '' : (source.subtitle.trim() || ordered.length + (ordered.length === 1 ? ' MOMENT' : ' MOMENTS')).toUpperCase()
-  const cx = w / 2
-  const titleY = win.y + win.h + foot * .50
-  ctx.textAlign = 'center'
-  ctx.textBaseline = 'alphabetic'
-  ctx.fillStyle = '#2A2620'
-  ctx.font = `500 ${Math.round(unit * .046)}px ${serifStack}`
-  if ('letterSpacing' in ctx) ctx.letterSpacing = (unit * .0012).toFixed(2) + 'px'
-  ctx.fillText(caption, cx, titleY, win.w * .9)
-  ctx.fillStyle = 'rgba(58,51,40,.66)'
-  ctx.font = `500 ${Math.round(unit * .0165)}px ${serifStack}`
-  if ('letterSpacing' in ctx) ctx.letterSpacing = (unit * .0058).toFixed(2) + 'px'
-  ctx.fillText(meta, cx, titleY + unit * .052, win.w * .8)
-  if ('letterSpacing' in ctx) ctx.letterSpacing = '0px'
+  if (plan.has) {
+    if (plan.center) {
+      paintCenterTitle(ctx, win, plan, unit)
+    } else {
+      const band = plan.placement === 'top'
+        ? { x: win.x, y: mat, w: win.w, h: plan.top }
+        : { x: win.x, y: win.y + win.h, w: win.w, h: plan.bottom }
+      paintTitleBand(ctx, band, { ...plan, subtitle: plan.subtitle.toUpperCase() }, unit, {
+        ink: '#2A2620', subInk: 'rgba(58,51,40,.66)', titleScale: .046, subScale: .0165,
+        subSpacing: .0058, titleAt: .46, subAt: .82
+      })
+    }
+  }
   ctx.restore()
   return tiles
 }
@@ -698,9 +743,73 @@ function wrapLines(ctx, text, maxWidth, maxLines) {
   return lines
 }
 
-function paintSlip(ctx, w, h, title, subtitle, placement, color) {
+/* 제목 위치(위·아래·가운데)를 한 곳에서 정한다. 제목이 없으면 띠를 비우지 않아
+   여백이 깔끔하고, '가운데'는 사진 위에 겹쳐 그리므로 사진 영역을 줄이지 않는다. */
+function titlePlan(source, unit, band) {
+  const off = source.titleStyle === 'none'
+  const title = off ? '' : String(source.title || '').trim()
+  const subtitle = off ? '' : String(source.subtitle || '').trim()
+  const asked = source.titlePlacement
+  const placement = asked === 'top' || asked === 'center' ? asked : 'bottom'
+  const has = Boolean(title || subtitle)
+  const reserve = has && placement !== 'center' ? Math.max(0, band || unit * .075) : 0
+  return {
+    title, subtitle, placement, has, band: reserve,
+    top: has && placement === 'top' ? reserve : 0,
+    bottom: has && placement === 'bottom' ? reserve : 0,
+    center: has && placement === 'center'
+  }
+}
+
+/* 구도마다 자기 종이·필름·매트에 맞는 색과 크기로 제목 띠를 채운다. */
+function paintTitleBand(ctx, rect, plan, unit, look = {}) {
+  if (!plan.has || !rect || rect.h <= 0 || rect.w <= 0) return
+  const ink = look.ink || '#2A2620'
+  const subInk = look.subInk || 'rgba(42,38,32,.66)'
+  const family = look.family || serifStack
+  const subFamily = look.subFamily || family
+  const hasSub = Boolean(plan.subtitle)
+  const titleSize = Math.max(1, Math.round(Math.min(rect.h * (hasSub ? .42 : .54), unit * (look.titleScale || .042))))
+  const subSize = Math.max(1, Math.round(Math.min(rect.h * .26, unit * (look.subScale || .017))))
+  const align = look.align || 'center'
+  const cx = align === 'left' ? rect.x : align === 'right' ? rect.x + rect.w : rect.x + rect.w / 2
+  ctx.save()
+  ctx.textAlign = align
+  ctx.textBaseline = 'middle'
+  if (plan.title) {
+    ctx.fillStyle = ink
+    ctx.font = `${look.weight || 500} ${titleSize}px ${family}`
+    if ('letterSpacing' in ctx) ctx.letterSpacing = (unit * (look.spacing ?? .0012)).toFixed(2) + 'px'
+    ctx.fillText(plan.title, cx, rect.y + rect.h * (hasSub ? (look.titleAt ?? .40) : .52), rect.w)
+    if ('letterSpacing' in ctx) ctx.letterSpacing = '0px'
+  }
+  if (plan.subtitle) {
+    ctx.fillStyle = subInk
+    ctx.font = `${look.subWeight || 500} ${subSize}px ${subFamily}`
+    if ('letterSpacing' in ctx) ctx.letterSpacing = (unit * (look.subSpacing ?? .0045)).toFixed(2) + 'px'
+    ctx.fillText(plan.subtitle, cx, rect.y + rect.h * (look.subAt ?? .74), rect.w)
+    if ('letterSpacing' in ctx) ctx.letterSpacing = '0px'
+  }
+  ctx.restore()
+}
+
+/* '가운데' 제목은 사진 위에 겹쳐 그리되, 사진 영역 밖(매트·종이)으로 번지지 않도록
+   그 영역에만 오려서 얹는다. */
+function paintCenterTitle(ctx, rect, plan, unit) {
+  if (!plan.has || !plan.center || !rect || rect.w <= 0 || rect.h <= 0) return
+  ctx.save()
+  ctx.beginPath()
+  ctx.rect(rect.x, rect.y, rect.w, rect.h)
+  ctx.clip()
+  ctx.translate(rect.x, rect.y)
+  // 글자 크기는 창이 아니라 작품 전체 크기를 기준으로 잡아야 작은 액자 안에서도 읽힌다.
+  paintSlip(ctx, rect.w, rect.h, plan.title, plan.subtitle, 'center', undefined, unit)
+  ctx.restore()
+}
+
+function paintSlip(ctx, w, h, title, subtitle, placement, color, sizeBasis) {
   if (!title && !subtitle) return
-  const unit = Math.min(w, h)
+  const unit = sizeBasis || Math.min(w, h)
   ctx.save()
   ctx.textAlign = 'center'
   ctx.textBaseline = 'alphabetic'
@@ -710,6 +819,8 @@ function paintSlip(ctx, w, h, title, subtitle, placement, color) {
     shade.addColorStop(1, 'rgba(8,7,6,0)')
     ctx.fillStyle = shade
     ctx.fillRect(0, 0, w, unit * .12)
+    ctx.shadowColor = 'rgba(10,8,6,.45)'
+    ctx.shadowBlur = unit * .012
     if (title) {
       ctx.fillStyle = color || '#F6F0E4'
       ctx.font = `500 ${Math.round(unit * .028)}px ${serifStack}`
@@ -723,14 +834,18 @@ function paintSlip(ctx, w, h, title, subtitle, placement, color) {
       if ('letterSpacing' in ctx) ctx.letterSpacing = '0px'
     }
   } else if (placement === 'center') {
-    const bandH = unit * (title && subtitle ? .17 : .1)
+    const bandH = Math.min(unit * (title && subtitle ? .17 : .1), h * .5)
     const cy = h / 2
     const shade = ctx.createLinearGradient(0, cy - bandH / 2, 0, cy + bandH / 2)
     shade.addColorStop(0, 'rgba(8,7,6,0)')
-    shade.addColorStop(.5, 'rgba(8,7,6,.58)')
+    shade.addColorStop(.24, 'rgba(8,7,6,.62)')
+    shade.addColorStop(.5, 'rgba(8,7,6,.70)')
+    shade.addColorStop(.76, 'rgba(8,7,6,.62)')
     shade.addColorStop(1, 'rgba(8,7,6,0)')
     ctx.fillStyle = shade
     ctx.fillRect(0, cy - bandH / 2, w, bandH)
+    ctx.shadowColor = 'rgba(10,8,6,.5)'
+    ctx.shadowBlur = unit * .014
     if (title) {
       ctx.fillStyle = color || '#F6F0E4'
       ctx.font = `500 ${Math.round(unit * .034)}px ${serifStack}`
@@ -749,6 +864,8 @@ function paintSlip(ctx, w, h, title, subtitle, placement, color) {
     shade.addColorStop(1, 'rgba(8,7,6,.66)')
     ctx.fillStyle = shade
     ctx.fillRect(0, h - unit * .12, w, unit * .12)
+    ctx.shadowColor = 'rgba(10,8,6,.45)'
+    ctx.shadowBlur = unit * .012
     if (title) {
       ctx.fillStyle = color || '#F6F0E4'
       ctx.font = `500 ${Math.round(unit * .028)}px ${serifStack}`
@@ -769,14 +886,26 @@ function paintSlip(ctx, w, h, title, subtitle, placement, color) {
 function drawFrontpage(ctx,w,h,ordered,source) {
   const unit=Math.min(w,h), m=unit*.04
   ctx.save();ctx.fillStyle='#F5F0E5';ctx.fillRect(0,0,w,h)
-  ctx.fillStyle='#29251F';ctx.textAlign='center';ctx.textBaseline='middle'
-  ctx.font=`500 ${unit*.056}px ${serifStack}`
-  ctx.fillText(source.titleStyle === 'none' ? '' : source.title.trim() || 'PICOLLA',w/2,m+unit*.03,w-m*2)
-  ctx.fillRect(m,m+unit*.075,w-m*2,Math.max(1,unit*.0018))
-  ctx.font=`500 ${unit*.014}px ${monoStack}`;ctx.textAlign='left'
-  ctx.fillText(source.titleStyle === 'none' ? '' : source.subtitle.trim() || L('우리의 순간을 기록하다'),m,m+unit*.10,w*.7)
-  ctx.textAlign='right';ctx.fillText(source.titleStyle === 'none' ? '' : L('{n}장',{n:ordered.length}),w-m,m+unit*.10)
-  const top=m+unit*.13,bottom=h-m,tiles=[]
+  // 신문 1면의 제호 띠를 제목 위치에 따라 위나 아래로 옮긴다. '가운데'는 제호 없이
+  // 사진을 꽉 채우고 그 위에 제목을 얹는다.
+  const plan=titlePlan({
+    ...source,
+    title: source.titleStyle === 'none' ? '' : (source.title.trim() || 'PICOLLA'),
+    subtitle: source.titleStyle === 'none' ? '' : (source.subtitle.trim() || L('우리의 순간을 기록하다'))
+  },unit,unit*.13)
+  const headH=plan.has&&!plan.center?plan.band:0
+  const headY=plan.placement==='bottom'?h-m-headH:m
+  const top=m+plan.top,bottom=h-m-plan.bottom,tiles=[]
+  if(headH){
+    paintTitleBand(ctx,{x:m,y:headY+unit*.004,w:w-m*2,h:headH-unit*.032},plan,unit,{
+      ink:'#29251F',subInk:'rgba(58,51,40,.74)',family:serifStack,titleScale:.056,subScale:.014,
+      spacing:.001,subSpacing:.001,titleAt:.28,subAt:.86
+    })
+    ctx.fillStyle='#29251F';ctx.fillRect(m,headY+headH*.60,w-m*2,Math.max(1,unit*.0018))
+    ctx.font=`500 ${unit*.014}px ${monoStack}`;ctx.textAlign='right'
+    ctx.fillStyle='#29251F'
+    ctx.fillText(L('{n}장',{n:ordered.length}),w-m,headY+headH*.86)
+  }
   if(!ordered.length){ctx.restore();return tiles}
   if(ordered.length<=3){
     const t=justified(ordered,w-m*2,bottom-top,false).map(t=>({...t,x:t.x+m,y:t.y+top}))
@@ -791,6 +920,7 @@ function drawFrontpage(ctx,w,h,ordered,source) {
     const rest=justified(ordered.slice(heroCount),w-m*2,bottom-bandY,false).map(t=>({...t,x:t.x+m,y:t.y+bandY}))
     paintTiles(ctx,rest,Math.min(source.gap/2,unit*.004));tiles.push(...rest)
   }
+  if(plan.center)paintCenterTitle(ctx,{x:m,y:top,w:w-m*2,h:bottom-top},plan,unit)
   ctx.restore();return tiles
 }
 
@@ -807,8 +937,10 @@ function drawTriptych(ctx, w, h, ordered, source) {
   const m = unit * .06
   const gap = unit * .026
   const foot = unit * .085
+  const plan = titlePlan(source, unit, unit * .075)
   const panelW = (w - m * 2 - gap * 2) / 3
-  const panelH = h - m * 2 - foot
+  const panelH = h - m * 2 - foot - plan.top - plan.bottom
+  const panelY = m + plan.top
   const tiles = []
   const count = ordered.length
   const base = Math.floor(count / 3)
@@ -822,13 +954,13 @@ function drawTriptych(ctx, w, h, ordered, source) {
     start += size
     const x = m + index * (panelW + gap)
     ctx.fillStyle = '#F9F5EC'
-    ctx.fillRect(x, m, panelW, panelH)
+    ctx.fillRect(x, panelY, panelW, panelH)
     ctx.strokeStyle = 'rgba(44,39,31,.50)'
     ctx.lineWidth = Math.max(1, unit * .0014)
-    ctx.strokeRect(x + .5, m + .5, Math.max(1, panelW - 1), Math.max(1, panelH - 1))
+    ctx.strokeRect(x + .5, panelY + .5, Math.max(1, panelW - 1), Math.max(1, panelH - 1))
     const inset = unit * .011
     for (const tile of justified(group, panelW - inset * 2, panelH - inset * 2, true)) {
-      const box = {photo: tile.photo, x: x + inset + tile.x, y: m + inset + tile.y, w: tile.w, h: tile.h}
+      const box = {photo: tile.photo, x: x + inset + tile.x, y: panelY + inset + tile.y, w: tile.w, h: tile.h}
       fillPhoto(ctx, box.photo, box.x, box.y, box.w, box.h)
       tiles.push(box)
     }
@@ -837,9 +969,21 @@ function drawTriptych(ctx, w, h, ordered, source) {
     ctx.fillStyle = 'rgba(44,39,31,.62)'
     ctx.font = `500 ${Math.round(unit * .022)}px ${serifStack}`
     if ('letterSpacing' in ctx) ctx.letterSpacing = (unit * .006).toFixed(2) + 'px'
-    ctx.fillText(labels[index], x + panelW / 2, m + panelH + unit * .046)
+    ctx.fillText(labels[index], x + panelW / 2, panelY + panelH + unit * .046)
     if ('letterSpacing' in ctx) ctx.letterSpacing = '0px'
   })
+  if (plan.has) {
+    if (plan.center) paintCenterTitle(ctx, { x: m, y: m, w: w - m * 2, h: h - m * 2 }, plan, unit)
+    else {
+      const band = plan.placement === 'top'
+        ? { x: m, y: m, w: w - m * 2, h: plan.top }
+        : { x: m, y: h - m - plan.bottom, w: w - m * 2, h: plan.bottom }
+      paintTitleBand(ctx, band, plan, unit, {
+        ink: 'rgba(44,39,31,.86)', subInk: 'rgba(44,39,31,.62)',
+        titleScale: .030, subScale: .015, titleAt: .46, subAt: .82
+      })
+    }
+  }
   ctx.restore()
   return tiles
 }
@@ -861,8 +1005,9 @@ function drawSpread(ctx, w, h, ordered, source) {
   const head = unit * .058
   const footH = unit * .048
   const inner = unit * .018
-  const bodyTop = m + head
-  const bodyH = Math.max(1, h - m - footH - bodyTop)
+  const plan = titlePlan(source, unit, head)
+  const bodyTop = m + plan.top
+  const bodyH = Math.max(1, h - m - footH - bodyTop - plan.bottom)
   if (ordered.length) {
     const half = Math.ceil(ordered.length / 2)
     const pages = [ordered.slice(0, half), ordered.slice(half)]
@@ -884,16 +1029,17 @@ function drawSpread(ctx, w, h, ordered, source) {
     ctx.textBaseline = 'alphabetic'
     ctx.textAlign = 'left'
     ctx.fillStyle = 'rgba(58,48,34,.62)'
-    if (source.title.trim()) {
+    const headY = plan.placement === 'bottom' ? h - m - footH - plan.bottom : m
+    if (plan.has && !plan.center && plan.title) {
       ctx.font = `500 ${Math.round(unit * .019)}px ${serifStack}`
       if ('letterSpacing' in ctx) ctx.letterSpacing = (unit * .004).toFixed(2) + 'px'
-      ctx.fillText(source.title.trim(), m + inner, m + head * .55, mid - m - inner * 2)
+      ctx.fillText(plan.title, m + inner, headY + head * .55, mid - m - inner * 2)
       if ('letterSpacing' in ctx) ctx.letterSpacing = '0px'
     }
-    if (source.subtitle.trim()) {
+    if (plan.has && !plan.center && plan.subtitle) {
       ctx.textAlign = 'right'
       ctx.font = `500 ${Math.round(unit * .015)}px ${serifStack}`
-      ctx.fillText(source.subtitle.trim(), w - m - inner, m + head * .55, mid - m - inner * 2)
+      ctx.fillText(plan.subtitle, w - m - inner, headY + head * .55, mid - m - inner * 2)
     }
     ctx.textAlign = 'center'
     ctx.font = `500 ${Math.round(unit * .015)}px ${serifStack}`
@@ -911,6 +1057,7 @@ function drawSpread(ctx, w, h, ordered, source) {
   ctx.fillRect(mid - unit * .075, 0, unit * .15, h)
   ctx.fillStyle = 'rgba(48,38,26,.16)'
   ctx.fillRect(mid - .5, 0, 1, h)
+  if (plan.center) paintCenterTitle(ctx, { x: 0, y: 0, w, h }, plan, unit)
   ctx.restore()
   return tiles
 }
@@ -923,9 +1070,9 @@ function drawPolaroid(ctx,w,h,ordered,source) {
 function drawPhotoCards(ctx,w,h,ordered,source,style) {
   const unit=Math.min(w,h), margin=unit*.035
   ctx.save();paintStudioBackdrop(ctx,w,h,'#221B16')
-  const caption=source.title.trim()||source.subtitle.trim()
-  const foot=caption?unit*.075:0
-  const cells=grid(ordered,margin,margin,w-margin*2,h-margin*2-foot)
+  const plan=titlePlan(source,unit,unit*.075)
+  const foot=plan.band
+  const cells=grid(ordered,margin,margin+plan.top,w-margin*2,h-margin*2-plan.top-plan.bottom)
   const tiles=[]
   cells.forEach((cell,index)=>{
     const angle=style==='diagonal'?-.075:style==='fan'?((index%5)-2)*.035:(index%2?.045:-.045)
@@ -944,7 +1091,15 @@ function drawPhotoCards(ctx,w,h,ordered,source,style) {
     const bx=box.x+box.w/2,by=box.y+box.h/2
     tiles.push({photo:cell.photo,x:cx+bx*Math.cos(angle)-by*Math.sin(angle)-box.w/2,y:cy+bx*Math.sin(angle)+by*Math.cos(angle)-box.h/2,w:box.w,h:box.h,angle,preserveRatio:true})
   })
-  if(caption){ctx.font=`500 ${unit*.02}px ${serifStack}`;ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillStyle='#E5D3B3';ctx.fillText(caption,w/2,h-margin-foot*.38,w*.9)}
+  if(plan.has){
+    if(plan.center)paintCenterTitle(ctx,{x:margin,y:margin,w:w-margin*2,h:h-margin*2},plan,unit)
+    else{
+      const band=plan.placement==='top'
+        ?{x:margin,y:margin,w:w-margin*2,h:plan.top}
+        :{x:margin,y:h-margin-plan.bottom,w:w-margin*2,h:plan.bottom}
+      paintTitleBand(ctx,band,plan,unit,{ink:'#E5D3B3',subInk:'rgba(226,196,150,.74)',titleScale:.021,subScale:.014})
+    }
+  }
   ctx.restore();return tiles
 }
 
@@ -959,9 +1114,9 @@ function drawAdaptiveFilm(ctx,w,h,ordered,source,contact) {
   ctx.fillStyle=contact ? '#131313' : '#18120E'
   ctx.fillRect(0,0,w,h)
   if(!count){ctx.restore();return []}
-  const caption=source.title.trim() || source.subtitle.trim()
-  const margin=unit*.025, foot=caption ? unit*.065 : 0
-  const innerW=w-margin*2, innerH=h-margin*2-foot
+  const plan=titlePlan(source,unit,unit*.065)
+  const margin=unit*.025, foot=plan.band
+  const innerW=w-margin*2, innerH=h-margin*2-plan.top-plan.bottom
   const gap=unit*.009
   let best=null
   for(let rows=1;rows<=count;rows++){
@@ -976,7 +1131,7 @@ function drawAdaptiveFilm(ctx,w,h,ordered,source,contact) {
   const {rows,fw,fh,stripH}=best
   const base=Math.floor(count/rows), extra=count%rows
   const blockH=rows*stripH+(rows-1)*gap
-  const top=margin+(innerH-blockH)/2
+  const top=margin+plan.top+(innerH-blockH)/2
   const tiles=[]
   let index=0
   for(let row=0;row<rows;row++){
@@ -1010,381 +1165,227 @@ function drawAdaptiveFilm(ctx,w,h,ordered,source,contact) {
     }
   }
   if(!contact){paintLightLeak(ctx,0,0,w,h,-1,.14);paintVignette(ctx,w,h,.12)}
-  if(caption){
-    ctx.font=`500 ${unit*.019}px ${serifStack}`;ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillStyle='#E5D3B3'
-    ctx.fillText(caption,w/2,h-margin-foot*.35,w*.9)
+  if(plan.has){
+    if(plan.center)paintCenterTitle(ctx,{x:margin,y:margin,w:w-margin*2,h:h-margin*2},plan,unit)
+    else{
+      const band=plan.placement==='top'
+        ?{x:margin,y:margin,w:w-margin*2,h:plan.top}
+        :{x:margin,y:h-margin-plan.bottom,w:w-margin*2,h:plan.bottom}
+      paintTitleBand(ctx,band,plan,unit,{ink:'#E5D3B3',subInk:'rgba(226,196,150,.74)',titleScale:.019,subScale:.013})
+    }
   }
   ctx.restore()
   return tiles
 }
 
-function shadeHex(hex, amount) {
-  const n = parseInt(hex.slice(1), 16)
-  const clamp = v => Math.max(0, Math.min(255, v))
-  const r = clamp(((n >> 16) & 255) + amount)
-  const g = clamp(((n >> 8) & 255) + amount)
-  const b = clamp((n & 255) + amount)
-  return `rgb(${r},${g},${b})`
-}
-
-/* ═══ 실사급 액자 — 벽 · 45도 연귀 몰딩 · 매트 베벨 ═══
-   네 가지 액자(갤러리 블랙 애쉬, 앤티크 골드, 월넛, 화이트 오크)가 같은 구조를
-   쓴다. 몰딩은 네 개의 사다리꼴 면을 45도로 이어 붙이고, 위·왼쪽 면은 빛을 받아
-   밝게, 아래·오른쪽 면은 그림자로 두어 실제 몰딩의 단면처럼 보이게 한다. 매트
-   보드는 종이 결을 얹고 사진 창 안쪽에 45도로 깎인 두께(베벨)를 그린다. */
-const rgba = (hex, alpha) => hexToRgba(hex, alpha)
-
-// 몰딩 단면의 빛의 흐름. offset 0 = 바깥 모서리, 1 = 매트와 만나는 안쪽 모서리.
-const FRAME_PROFILES = {
-  satin: {
-    lit: [[0,'#000000',.9],[.05,'#6A635C',.85],[.16,'#2C2A27',1],[.5,'#211F1D',1],[.8,'#151312',1],[1,'#050505',1]],
-    shade: [[0,'#000000',.92],[.05,'#3C3835',.6],[.16,'#1B1917',1],[.5,'#131211',1],[.8,'#0B0A09',1],[1,'#000000',1]]
-  },
-  gold: {
-    lit: [[0,'#2A1B0C',.95],[.05,'#F8E7B8',.95],[.14,'#D8B478',1],[.30,'#9C6F35',1],[.46,'#EFD49A',1],[.62,'#B08544',1],[.82,'#6B4A22',1],[1,'#33200E',1]],
-    shade: [[0,'#1B1108',.95],[.05,'#B99A63',.7],[.14,'#9C7639',1],[.30,'#6E4C22',1],[.46,'#B08F55',1],[.62,'#7A5729',1],[.82,'#3F2A12',1],[1,'#1A0F06',1]]
-  },
-  walnut: {
-    lit: [[0,'#1B0F08',.9],[.06,'#8A5B3A',.9],[.18,'#5E3D27',1],[.5,'#523321',1],[.8,'#3A2416',1],[1,'#1C1009',1]],
-    shade: [[0,'#140A05',.95],[.06,'#553320',.7],[.18,'#3B2417',1],[.5,'#301D12',1],[.8,'#1E1109',1],[1,'#0D0704',1]]
-  },
-  oak: {
-    lit: [[0,'#7A5B36',.85],[.06,'#F0DDB6',.9],[.18,'#D6BC92',1],[.5,'#C8A97C',1],[.8,'#A9885E',1],[1,'#6E5334',1]],
-    shade: [[0,'#5E4426',.9],[.06,'#C9B08A',.7],[.18,'#AD9268',1],[.5,'#A08661',1],[.8,'#7E6541',1],[1,'#4E3820',1]]
-  }
-}
-
-const FRAME_WALLS = {
-  gallery: {top:'#201D19', mid:'#15130F', bottom:'#080706', light:'#D3B383'},
-  gold: {top:'#241A11', mid:'#17100A', bottom:'#090604', light:'#F5CE92'},
-  walnut: {top:'#D9CEBD', mid:'#C8BBA6', bottom:'#AC9C85', light:'#FFFBEF'},
-  oak: {top:'#E6DECE', mid:'#D6CCB9', bottom:'#BFB39C', light:'#FFFFFF'}
-}
-
-const FRAME_STYLES = {
+/* ═══ 실사 액자 — 스튜디오에서 정면으로 촬영한 액자 사진 ═══
+   네 액자(갤러리 블랙 애쉬, 앤티크 골드, 월넛, 화이트 오크)는 실제로 촬영한 액자
+   사진이다. 매트 창 안쪽만 투명하게 뚫어 두었으므로(web/frames-source), 콜라주를
+   창 자리에 먼저 그리고 그 위에 액자 사진을 덮으면 사진 속 매트 베벨과 창턱 그늘,
+   벽에 드리운 액자 그림자까지 그대로 살아난다. 창·매트 좌표는 원본 PNG에서 픽셀로
+   재서 넣었고, 세로 작품에서는 액자를 90도 돌려 세로 액자로 쓴다. */
+const FRAME_ART = {
   'frame-gallery': {
-    material: 'satin', wall: 'gallery', bar: .030, mat: .058, bevel: .005,
-    matColor: '#EFE7D7', matKind: 'cotton', captionColor: 'rgba(58,50,40,.78)',
-    fillet: null, ink: '#3A332B'
+    src: 'frames/frame-gallery.webp', imgW: 1448, imgH: 1086,
+    win: { x: 339, y: 279, w: 736, h: 511 },
+    mat: { x: 241, y: 181, w: 945, h: 721 },
+    pad: { x: 96, y: 96 },
+    ink: '#3A332B', subInk: 'rgba(58,50,40,.72)', matColor: '#E9E2D3',
+    wall: ['#3C3B3D', '#2C2C2E', '#1F1F21']
   },
   'frame-gold': {
-    material: 'gold', wall: 'gold', bar: .027, mat: .058, bevel: .0045,
-    matColor: '#191512', matKind: 'suede', captionColor: 'rgba(216,187,138,.86)',
-    fillet: '#E8CE96', ink: '#E2CBA0'
+    src: 'frames/frame-gold.webp', imgW: 1448, imgH: 1086,
+    win: { x: 361, y: 315, w: 732, h: 467 },
+    mat: { x: 246, y: 225, w: 953, h: 648 },
+    pad: { x: 104, y: 118 },
+    ink: '#E3CDA2', subInk: 'rgba(227,205,162,.72)', matColor: '#2A2724',
+    wall: ['#3B2E25', '#2A211A', '#1B1510']
   },
   'frame-walnut': {
-    material: 'walnut', wall: 'walnut', bar: .034, mat: .052, bevel: .005,
-    matColor: '#EFE9DC', matKind: 'linen', captionColor: 'rgba(62,48,34,.82)',
-    fillet: null, ink: '#3B2C1E'
+    src: 'frames/frame-walnut.webp', imgW: 1448, imgH: 1086,
+    win: { x: 342, y: 278, w: 759, h: 528 },
+    mat: { x: 244, y: 184, w: 960, h: 716 },
+    pad: { x: 100, y: 100 },
+    ink: '#3B2C1E', subInk: 'rgba(62,48,34,.72)', matColor: '#E7E0D2',
+    wall: ['#CBBDA8', '#BDAC94', '#A5947C']
   },
   'frame-oak': {
-    material: 'oak', wall: 'oak', bar: .033, mat: .055, bevel: .005,
-    matColor: '#F6F0E2', matKind: 'linen', captionColor: 'rgba(74,60,42,.8)',
-    fillet: null, ink: '#4A3C2A'
+    src: 'frames/frame-oak.webp', imgW: 1448, imgH: 1086,
+    win: { x: 336, y: 249, w: 777, h: 556 },
+    mat: { x: 204, y: 155, w: 1038, h: 770 },
+    pad: { x: 96, y: 96 },
+    ink: '#4A3C2A', subInk: 'rgba(74,60,42,.7)', matColor: '#F1EBDD',
+    wall: ['#EFE9DC', '#E7E0D1', '#DFD7C6']
   }
 }
 
-// 벽: 위에서 아래로 깊어지는 스튜디오 벽 + 왼쪽 위에서 떨어지는 빛 + 회벽 결.
-function paintFrameWall(ctx, w, h, wall) {
+const frameArtCache = {}
+function frameArt(mode) {
+  const art = FRAME_ART[mode]
+  if (!art || typeof Image === 'undefined') return null
+  let entry = frameArtCache[mode]
+  if (!entry) {
+    const img = new Image()
+    entry = frameArtCache[mode] = { img, ready: false, failed: false }
+    img.onload = () => {
+      entry.ready = true
+      if (typeof photos !== 'undefined' && photos.length && element('layout').value === mode && view === 'editor') refresh()
+    }
+    img.onerror = () => { entry.failed = true }
+    img.src = art.src
+  }
+  return entry
+}
+const frameArtReady = mode => Boolean(frameArtCache[mode]?.ready)
+// 저장은 액자 사진이 다 도착한 뒤에 그려야 액자 없는 결과가 나오지 않는다.
+async function ensureFrameArt(mode) {
+  if (!FRAME_ART[mode]) return true
+  const entry = frameArt(mode)
+  if (!entry || entry.ready) return true
+  if (entry.failed) return false
+  try {
+    if (entry.img.decode) await entry.img.decode()
+  } catch {}
+  return entry.ready
+}
+
+/* 액자 사진 위에 콜라주를 얹는다. 액자가 가로인 사진이므로 세로 작품에서는 논리
+   좌표계를 90도 돌려 그린 뒤, 글자는 돌아가지 않도록 실제 좌표로 되돌려 쓴다. */
+function drawFramedGrid(ctx, w, h, ordered, source, mode) {
+  const art = FRAME_ART[mode]
+  const unit = Math.min(w, h)
+  const entry = frameArt(mode)
+  const ready = Boolean(entry && entry.ready)
+  const portrait = h > w * 1.04
+  const LW = portrait ? h : w            // 논리 좌표계 폭(액자는 늘 가로)
+  const LH = portrait ? w : h
+  const boxW = art.mat.w + art.pad.x * 2
+  const boxH = art.mat.h + art.pad.y * 2
+  const margin = Math.min(LW, LH) * .026
+  const scale = Math.min((LW - margin * 2) / boxW, (LH - margin * 2) / boxH)
+  const imgX = (LW - boxW * scale) / 2 - (art.mat.x - art.pad.x) * scale
+  const imgY = (LH - boxH * scale) / 2 - (art.mat.y - art.pad.y) * scale
+  const logicalWin = { x: imgX + art.win.x * scale, y: imgY + art.win.y * scale,
+    w: art.win.w * scale, h: art.win.h * scale }
+  const logicalMat = { x: imgX + art.mat.x * scale, y: imgY + art.mat.y * scale,
+    w: art.mat.w * scale, h: art.mat.h * scale }
+  // 세로 작품: (x,y) → (w-(y+높이), x). 가로 작품은 그대로.
+  const toReal = r => portrait ? { x: w - (r.y + r.h), y: r.x, w: r.h, h: r.w } : r
+
   ctx.save()
-  const base = ctx.createLinearGradient(0, 0, 0, h)
-  base.addColorStop(0, wall.top)
-  base.addColorStop(.58, wall.mid)
-  base.addColorStop(1, wall.bottom)
-  ctx.fillStyle = base
-  ctx.fillRect(0, 0, w, h)
-  const key = ctx.createRadialGradient(w * .34, h * .06, 0, w * .34, h * .06, Math.max(w, h) * 1.05)
-  key.addColorStop(0, rgba(wall.light, .17))
-  key.addColorStop(.42, rgba(wall.light, .05))
-  key.addColorStop(1, 'rgba(0,0,0,0)')
-  ctx.fillStyle = key
-  ctx.fillRect(0, 0, w, h)
-  ctx.globalCompositeOperation = 'overlay'
-  ctx.globalAlpha = .16
-  ctx.fillStyle = studioTexture(ctx, 'canvas', Math.min(w, h))
-  ctx.fillRect(0, 0, w, h)
-  ctx.globalCompositeOperation = 'multiply'
-  ctx.globalAlpha = 1
-  const vig = ctx.createRadialGradient(w * .5, h * .46, Math.min(w, h) * .12, w * .5, h * .5, Math.max(w, h) * .86)
-  vig.addColorStop(0, 'rgba(255,255,255,1)')
-  vig.addColorStop(.62, 'rgba(226,220,211,1)')
-  vig.addColorStop(1, 'rgba(92,84,76,1)')
-  ctx.fillStyle = vig
-  ctx.fillRect(0, 0, w, h)
-  ctx.restore()
-}
-
-// 몰딩 결: 목재는 나뭇결, 금은 브러시 자국, 새틴은 아주 고운 세로 결.
-function frameGrain(ctx, rect, along, material, unit, seed) {
-  const rnd = seeded(seed)
-  const span = along ? rect.w : rect.h
-  const width = along ? rect.h : rect.w
-  const count = material === 'satin' ? Math.round(span / Math.max(2, unit * .006)) : Math.round(width / Math.max(1.4, unit * .0016)) + 6
-  ctx.save()
-  ctx.beginPath()
-  ctx.rect(rect.x, rect.y, rect.w, rect.h)
-  ctx.clip()
-  ctx.lineCap = 'round'
-  for (let i = 0; i < count; i++) {
-    const t = rnd()
-    const pos = (along ? rect.y : rect.x) + t * width
-    const alpha = material === 'satin' ? .03 + rnd() * .05 : .05 + rnd() * .13
-    const light = rnd() > (material === 'walnut' ? .5 : .42)
-    ctx.strokeStyle = light ? `rgba(255,244,222,${alpha})` : `rgba(24,12,6,${alpha * (material === 'gold' ? .8 : 1)})`
-    ctx.lineWidth = material === 'satin' ? .6 : .5 + rnd() * (material === 'gold' ? .9 : 1.7)
-    ctx.beginPath()
-    const a0 = along ? rect.x : rect.y
-    const a1 = a0 + span
-    const steps = 7
-    const wobble = material === 'satin' ? .4 : (along ? rect.h : rect.w) * .045
-    for (let s = 0; s <= steps; s++) {
-      const p = a0 + (a1 - a0) * s / steps
-      const drift = Math.sin(s / steps * Math.PI * 1.7 + t * 6.3) * wobble + (rnd() - .5) * wobble * .5
-      const x = along ? p : pos + drift
-      const y = along ? pos + drift : p
-      if (s === 0) ctx.moveTo(x, y)
-      else ctx.lineTo(x, y)
-    }
-    ctx.stroke()
+  if (portrait) { ctx.translate(w, 0); ctx.rotate(Math.PI / 2) }
+  // 벽 — 액자 사진이 안 닿는 가장자리는 사진의 가장자리 픽셀을 늘려 이어 붙인다.
+  // (단색으로 채우면 사진의 벽과 만나는 자리에 가로 띠가 보인다.)
+  ctx.fillStyle = art.wall[1]
+  ctx.fillRect(0, 0, LW, LH)
+  if (ready) {
+    const iw = art.imgW * scale, ih = art.imgH * scale
+    const edge = 2
+    if (imgY > 0) ctx.drawImage(entry.img, 0, 0, art.imgW, edge, imgX, 0, iw, imgY)
+    if (imgY + ih < LH) ctx.drawImage(entry.img, 0, art.imgH - edge, art.imgW, edge, imgX, imgY + ih, iw, LH - imgY - ih)
+    if (imgX > 0) ctx.drawImage(entry.img, 0, 0, edge, art.imgH, 0, 0, imgX, LH)
+    if (imgX + iw < LW) ctx.drawImage(entry.img, art.imgW - edge, 0, edge, art.imgH, imgX + iw, 0, LW - imgX - iw, LH)
   }
-  if (material === 'gold') {
-    // 브러시드 메탈의 넓은 광택 띠
-    for (let i = 0; i < 3; i++) {
-      const c = along ? rect.y + rect.h * (.2 + i * .3) : rect.x + rect.w * (.2 + i * .3)
-      const g = along
-        ? ctx.createLinearGradient(0, c - rect.h * .1, 0, c + rect.h * .1)
-        : ctx.createLinearGradient(c - rect.w * .1, 0, c + rect.w * .1, 0)
-      g.addColorStop(0, 'rgba(255,240,205,0)')
-      g.addColorStop(.5, 'rgba(255,240,205,.16)')
-      g.addColorStop(1, 'rgba(255,240,205,0)')
-      ctx.fillStyle = g
-      ctx.fillRect(rect.x, rect.y, rect.w, rect.h)
-    }
-  }
-  if (material === 'walnut' || material === 'oak') {
-    // 나이테에 가까운 결정적인 톤 변화
-    for (let i = 0; i < 3; i++) {
-      const c = along ? rect.y + rect.h * rnd() : rect.x + rect.w * rnd()
-      const g = along
-        ? ctx.createLinearGradient(0, c - rect.h * .5, 0, c + rect.h * .5)
-        : ctx.createLinearGradient(c - rect.w * .5, 0, c + rect.w * .5, 0)
-      g.addColorStop(0, 'rgba(0,0,0,0)')
-      g.addColorStop(.5, `rgba(${material === 'walnut' ? '28,14,6' : '120,90,52'},${.10 + rnd() * .08})`)
-      g.addColorStop(1, 'rgba(0,0,0,0)')
-      ctx.fillStyle = g
-      ctx.fillRect(rect.x, rect.y, rect.w, rect.h)
-    }
-  }
-  ctx.restore()
-}
-
-function moldingFill(ctx, quad, stops, x0, y0, x1, y1) {
-  ctx.beginPath()
-  ctx.moveTo(quad[0][0], quad[0][1])
-  for (let i = 1; i < quad.length; i++) ctx.lineTo(quad[i][0], quad[i][1])
-  ctx.closePath()
-  const g = ctx.createLinearGradient(x0, y0, x1, y1)
-  for (const [offset, color, alpha] of stops) g.addColorStop(offset, alpha == null ? color : rgba(color, alpha))
-  ctx.fillStyle = g
-  ctx.fill()
-}
-
-// 네 면의 사다리꼴을 그리고, 코너마다 45도 연귀 이음선을 새긴다.
-function paintMolding(ctx, outer, inner, style, unit) {
-  const profile = FRAME_PROFILES[style.material]
-  const ox = outer.x, oy = outer.y, or = outer.x + outer.w, ob = outer.y + outer.h
-  const ix = inner.x, iy = inner.y, ir = inner.x + inner.w, ib = inner.y + inner.h
-  const faces = [
-    {quad: [[ox, oy], [or, oy], [ir, iy], [ix, iy]], stops: profile.lit, g: [0, oy, 0, iy], along: true, seed: 11},
-    {quad: [[or, oy], [or, ob], [ir, ib], [ir, iy]], stops: profile.shade, g: [or, 0, ir, 0], along: false, seed: 23},
-    {quad: [[or, ob], [ox, ob], [ix, ib], [ir, ib]], stops: profile.shade, g: [0, ob, 0, ib], along: true, seed: 37},
-    {quad: [[ox, ob], [ox, oy], [ix, iy], [ix, ib]], stops: profile.lit, g: [ox, 0, ix, 0], along: false, seed: 41}
-  ]
-  for (const face of faces) {
+  if (!ready) {
+    // 액자 사진이 아직 도착하지 않았을 때: 매트와 창만 먼저 그려 둔다.
     ctx.save()
-    moldingFill(ctx, face.quad, face.stops, face.g[0], face.g[1], face.g[2], face.g[3])
-    ctx.clip()
-    frameGrain(ctx, outer, face.along, style.material, unit, face.seed)
+    ctx.shadowColor = 'rgba(0,0,0,.45)'
+    ctx.shadowBlur = unit * .05
+    ctx.shadowOffsetY = unit * .012
+    ctx.fillStyle = art.matColor
+    ctx.fillRect(logicalMat.x, logicalMat.y, logicalMat.w, logicalMat.h)
     ctx.restore()
   }
-  // 45도 연귀이음: 바깥 모서리와 안쪽 모서리를 잇는 대각선에 가는 이음선과 빛.
-  const seams = [[ox, oy, ix, iy], [or, oy, ir, iy], [or, ob, ir, ib], [ox, ob, ix, ib]]
-  ctx.save()
-  for (const [x0, y0, x1, y1] of seams) {
-    ctx.strokeStyle = 'rgba(0,0,0,.34)'
-    ctx.lineWidth = Math.max(.6, unit * .0008)
-    ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x1, y1); ctx.stroke()
-    ctx.strokeStyle = 'rgba(255,246,228,.14)'
-    ctx.lineWidth = Math.max(.5, unit * .00055)
-    ctx.beginPath(); ctx.moveTo(x0 + .8, y0 + .8); ctx.lineTo(x1 + .8, y1 + .8); ctx.stroke()
-  }
-  // 바깥 실루엣과 액자 안쪽 턱
-  ctx.strokeStyle = 'rgba(0,0,0,.55)'
-  ctx.lineWidth = Math.max(.7, unit * .0011)
-  ctx.strokeRect(outer.x + .5, outer.y + .5, outer.w - 1, outer.h - 1)
-  // 벽에서 액자를 떼어 보이게 하는 위·왼쪽 모서리의 얇은 빛
-  const rim = ctx.createLinearGradient(outer.x, outer.y, outer.x, outer.y + outer.h)
-  rim.addColorStop(0, 'rgba(255,248,232,.34)')
-  rim.addColorStop(.45, 'rgba(255,248,232,.10)')
-  rim.addColorStop(1, 'rgba(255,248,232,.06)')
-  ctx.strokeStyle = rim
-  ctx.lineWidth = Math.max(.8, unit * .0013)
-  ctx.beginPath()
-  ctx.moveTo(outer.x + .6, outer.y + outer.h)
-  ctx.lineTo(outer.x + .6, outer.y + .6)
-  ctx.lineTo(outer.x + outer.w, outer.y + .6)
-  ctx.stroke()
-  ctx.strokeStyle = 'rgba(0,0,0,.6)'
-  ctx.lineWidth = Math.max(.8, unit * .0013)
-  ctx.strokeRect(inner.x, inner.y, inner.w, inner.h)
-  ctx.strokeStyle = style.material === 'gold' ? 'rgba(255,236,190,.35)' : 'rgba(255,248,232,.16)'
-  ctx.lineWidth = Math.max(.6, unit * .0007)
-  ctx.strokeRect(inner.x + unit * .0016, inner.y + unit * .0016, inner.w - unit * .0032, inner.h - unit * .0032)
-  // 골드 액자의 2중 필렛(안쪽 테두리에 도드라진 두 줄)
-  if (style.fillet) {
-    const f1 = unit * .0052, f2 = unit * .0105
-    ctx.strokeStyle = rgba(style.fillet, .55)
-    ctx.lineWidth = Math.max(.8, unit * .0011)
-    ctx.strokeRect(inner.x + f1, inner.y + f1, inner.w - f1 * 2, inner.h - f1 * 2)
-    ctx.strokeStyle = 'rgba(24,14,4,.5)'
-    ctx.lineWidth = Math.max(.6, unit * .0008)
-    ctx.strokeRect(inner.x + f1 + unit * .0016, inner.y + f1 + unit * .0016, inner.w - (f1 + unit * .0016) * 2, inner.h - (f1 + unit * .0016) * 2)
-    ctx.strokeStyle = rgba(style.fillet, .3)
-    ctx.lineWidth = Math.max(.6, unit * .0008)
-    ctx.strokeRect(inner.x + f2, inner.y + f2, inner.w - f2 * 2, inner.h - f2 * 2)
-  }
-  ctx.restore()
-}
-
-// 매트 보드: 종이 결 위에 사진 창 안쪽 45도 베벨 컷을 그린다.
-function paintMatBoard(ctx, rect, style, unit) {
-  ctx.save()
-  ctx.fillStyle = style.matColor
-  ctx.fillRect(rect.x, rect.y, rect.w, rect.h)
-  ctx.globalCompositeOperation = 'overlay'
-  ctx.globalAlpha = style.matKind === 'suede' ? .30 : .24
-  ctx.fillStyle = studioTexture(ctx, style.matKind === 'suede' ? 'velvet' : 'canvas', unit)
-  ctx.fillRect(rect.x, rect.y, rect.w, rect.h)
-  ctx.globalCompositeOperation = 'source-over'
-  ctx.globalAlpha = 1
-  // 은은한 종이 얼룩
-  const wash = ctx.createLinearGradient(rect.x, rect.y, rect.x + rect.w, rect.y + rect.h)
-  wash.addColorStop(0, 'rgba(255,255,255,.05)')
-  wash.addColorStop(.5, 'rgba(255,255,255,0)')
-  wash.addColorStop(1, 'rgba(0,0,0,.06)')
-  ctx.fillStyle = wash
-  ctx.fillRect(rect.x, rect.y, rect.w, rect.h)
-  ctx.restore()
-}
-
-function paintMatBevel(ctx, win, bevel, style) {
-  const core = style.matKind === 'suede' ? 'rgba(228,216,194,.34)' : 'rgba(255,254,249,.78)'
-  const sides = [
-    {quad: [[win.x, win.y - bevel], [win.x + win.w, win.y - bevel], [win.x + win.w, win.y], [win.x, win.y]], g: [0, win.y - bevel, 0, win.y], alpha: 1},
-    {quad: [[win.x, win.y + win.h], [win.x + win.w, win.y + win.h], [win.x + win.w, win.y + win.h + bevel], [win.x, win.y + win.h + bevel]], g: [0, win.y + win.h, 0, win.y + win.h + bevel], alpha: .26},
-    {quad: [[win.x - bevel, win.y], [win.x, win.y], [win.x, win.y + win.h], [win.x - bevel, win.y + win.h]], g: [win.x - bevel, 0, win.x, 0], alpha: .78},
-    {quad: [[win.x + win.w, win.y], [win.x + win.w + bevel, win.y], [win.x + win.w + bevel, win.y + win.h], [win.x + win.w, win.y + win.h]], g: [win.x + win.w, 0, win.x + win.w + bevel, 0], alpha: .34}
-  ]
-  ctx.save()
-  for (const side of sides) {
-    ctx.beginPath()
-    ctx.moveTo(side.quad[0][0], side.quad[0][1])
-    for (let i = 1; i < side.quad.length; i++) ctx.lineTo(side.quad[i][0], side.quad[i][1])
-    ctx.closePath()
-    const g = ctx.createLinearGradient(side.g[0], side.g[1], side.g[2], side.g[3])
-    g.addColorStop(0, style.matColor)
-    g.addColorStop(1, core)
-    ctx.globalAlpha = side.alpha
-    ctx.fillStyle = g
-    ctx.fill()
-  }
-  ctx.restore()
-  ctx.strokeStyle = 'rgba(0,0,0,.38)'
-  ctx.lineWidth = 1
-  ctx.strokeRect(win.x + .5, win.y + .5, win.w - 1, win.h - 1)
-}
-
-// 사진 위에 드리우는 창턱 그림자 — 매트가 사진보다 살짝 앞에 있다는 표시.
-function paintWindowShade(ctx, win, unit) {
-  const depth = unit * .016
+  // 창 가장자리까지 사진이 닿도록 창보다 살짝 넓게 그린 뒤 창 모양으로 오려 낸다.
+  // (그냥 그리면 사진과 매트 사이에 배경색 실선이 남는다.)
+  const bleed = Math.min(source.gap / 2, unit * .012)
+  const tiles = memoryWall(ordered, logicalWin.w + bleed * 2, logicalWin.h + bleed * 2)
+    .map(t => ({ ...t, x: t.x + logicalWin.x - bleed, y: t.y + logicalWin.y - bleed }))
   ctx.save()
   ctx.beginPath()
-  ctx.rect(win.x, win.y, win.w, win.h)
+  ctx.rect(logicalWin.x, logicalWin.y, logicalWin.w, logicalWin.h)
   ctx.clip()
-  const top = ctx.createLinearGradient(0, win.y, 0, win.y + depth * 1.6)
-  top.addColorStop(0, 'rgba(6,5,4,.30)')
-  top.addColorStop(1, 'rgba(6,5,4,0)')
-  ctx.fillStyle = top
-  ctx.fillRect(win.x, win.y, win.w, depth * 1.6)
-  const left = ctx.createLinearGradient(win.x, 0, win.x + depth, 0)
-  left.addColorStop(0, 'rgba(6,5,4,.20)')
-  left.addColorStop(1, 'rgba(6,5,4,0)')
-  ctx.fillStyle = left
-  ctx.fillRect(win.x, win.y, depth, win.h)
-  const right = ctx.createLinearGradient(win.x + win.w, 0, win.x + win.w - depth, 0)
-  right.addColorStop(0, 'rgba(6,5,4,.14)')
-  right.addColorStop(1, 'rgba(6,5,4,0)')
-  ctx.fillStyle = right
-  ctx.fillRect(win.x + win.w - depth, win.y, depth, win.h)
+  ctx.fillStyle = element('color').value
+  ctx.fillRect(logicalWin.x, logicalWin.y, logicalWin.w, logicalWin.h)
+  paintTiles(ctx, tiles, bleed)
   ctx.restore()
+  if (ready) {
+    ctx.drawImage(entry.img, imgX, imgY, art.imgW * scale, art.imgH * scale)
+  }
+  // 매트가 사진보다 살짝 앞에 있다는 표시 — 창 안쪽 네 변에 얇은 그늘.
+  const shade = Math.max(2, unit * .004)
+  ctx.save()
+  ctx.beginPath()
+  ctx.rect(logicalWin.x, logicalWin.y, logicalWin.w, logicalWin.h)
+  ctx.clip()
+  const top = ctx.createLinearGradient(0, logicalWin.y, 0, logicalWin.y + shade * 1.8)
+  top.addColorStop(0, 'rgba(8,7,6,.34)')
+  top.addColorStop(1, 'rgba(8,7,6,0)')
+  ctx.fillStyle = top
+  ctx.fillRect(logicalWin.x, logicalWin.y, logicalWin.w, shade * 1.8)
+  const left = ctx.createLinearGradient(logicalWin.x, 0, logicalWin.x + shade, 0)
+  left.addColorStop(0, 'rgba(8,7,6,.22)')
+  left.addColorStop(1, 'rgba(8,7,6,0)')
+  ctx.fillStyle = left
+  ctx.fillRect(logicalWin.x, logicalWin.y, shade, logicalWin.h)
+  const right = ctx.createLinearGradient(logicalWin.x + logicalWin.w, 0, logicalWin.x + logicalWin.w - shade, 0)
+  right.addColorStop(0, 'rgba(8,7,6,.16)')
+  right.addColorStop(1, 'rgba(8,7,6,0)')
+  ctx.fillStyle = right
+  ctx.fillRect(logicalWin.x + logicalWin.w - shade, logicalWin.y, shade, logicalWin.h)
+  const foot = ctx.createLinearGradient(0, logicalWin.y + logicalWin.h, 0, logicalWin.y + logicalWin.h - shade)
+  foot.addColorStop(0, 'rgba(255,252,246,.16)')
+  foot.addColorStop(1, 'rgba(255,252,246,0)')
+  ctx.fillStyle = foot
+  ctx.fillRect(logicalWin.x, logicalWin.y + logicalWin.h - shade, logicalWin.w, shade)
+  ctx.restore()
+  ctx.restore()
+
+  const win = toReal(logicalWin)
+  const mat = toReal(logicalMat)
+  // 세로 작품은 논리 좌표를 실제 캔버스 좌표로 되돌려 돌려준다(미리보기·확대·내보내기가 쓴다).
+  const realTiles = portrait
+    ? tiles.map(t => { const r = toReal(t); return { ...t, x: r.x, y: r.y, w: r.w, h: r.h } })
+    : tiles
+  const plan = titlePlan(source, unit, unit * .07)
+  if (plan.has) {
+    if (plan.center) {
+      paintCenterTitle(ctx, win, plan, unit)
+    } else {
+      const band = plan.placement === 'top'
+        ? { x: mat.x, y: mat.y, w: mat.w, h: Math.max(0, win.y - mat.y) }
+        : { x: mat.x, y: win.y + win.h, w: mat.w, h: Math.max(0, mat.y + mat.h - win.y - win.h) }
+      paintMatCaption(ctx, band, plan, unit, art)
+    }
+  }
+  return realTiles
 }
 
-// One frame and mat surround the entire collage; their widths never consume
-// individual photo cells as the album grows.
-function drawFramedGrid(ctx, w, h, ordered, source, mode) {
-  const style = FRAME_STYLES[mode]
-  const unit = Math.min(w, h)
-  const wall = FRAME_WALLS[style.wall]
-  const outer = { x: unit * .042, y: unit * .042, w: w - unit * .084, h: h - unit * .084 }
-  const bar = unit * style.bar
-  const inner = { x: outer.x + bar, y: outer.y + bar, w: outer.w - bar * 2, h: outer.h - bar * 2 }
-  const matPad = unit * style.mat
+// 매트 여백에 앉는 액자용 캡션 — 매트 색에 맞춘 잉크로, 매트 두께에 맞춰 크기를 줄인다.
+function paintMatCaption(ctx, band, plan, unit, art) {
+  if (!band || band.h <= unit * .012 || band.w <= 0) return
+  const titleSize = Math.max(1, Math.round(Math.min(band.h * .40, unit * .040)))
+  const subSize = Math.max(1, Math.round(Math.min(band.h * .23, unit * .019)))
+  const cx = band.x + band.w / 2
+  const hasSub = Boolean(plan.subtitle)
   ctx.save()
-  paintFrameWall(ctx, w, h, wall)
-  // 벽에 드리우는 액자의 그림자
-  ctx.save()
-  ctx.shadowColor = 'rgba(0,0,0,.55)'
-  ctx.shadowBlur = unit * .05
-  ctx.shadowOffsetX = unit * .006
-  ctx.shadowOffsetY = unit * .014
-  ctx.fillStyle = 'rgba(0,0,0,.9)'
-  ctx.fillRect(outer.x, outer.y, outer.w, outer.h)
-  ctx.restore()
-  // 바닥에 닿는 부드러운 접촉 그림자
-  const contact = ctx.createRadialGradient(w * .52, outer.y + outer.h + unit * .012, 0, w * .52, outer.y + outer.h + unit * .012, outer.w * .62)
-  contact.addColorStop(0, 'rgba(0,0,0,.32)')
-  contact.addColorStop(1, 'rgba(0,0,0,0)')
-  ctx.fillStyle = contact
-  ctx.fillRect(outer.x - unit * .04, outer.y + outer.h - unit * .01, outer.w + unit * .08, unit * .09)
-  paintMolding(ctx, outer, inner, style, unit)
-  // 매트 보드
-  const matRect = { x: inner.x + unit * .004, y: inner.y + unit * .004, w: inner.w - unit * .008, h: inner.h - unit * .008 }
-  paintMatBoard(ctx, matRect, style, unit)
-  const caption = (source.title.trim() || source.subtitle.trim())
-  const foot = caption ? unit * .082 : unit * .012
-  const windowRect = {
-    x: matRect.x + matPad, y: matRect.y + matPad,
-    w: matRect.w - matPad * 2, h: matRect.h - matPad * 2 - foot
+  ctx.textAlign = 'center'
+  ctx.textBaseline = 'middle'
+  if (plan.title) {
+    ctx.fillStyle = art.ink
+    ctx.font = `500 ${titleSize}px ${serifStack}`
+    if ('letterSpacing' in ctx) ctx.letterSpacing = (unit * .0014).toFixed(2) + 'px'
+    ctx.fillText(plan.title, cx, band.y + band.h * (hasSub ? .40 : .52), band.w * .82)
+    if ('letterSpacing' in ctx) ctx.letterSpacing = '0px'
   }
-  const bevel = unit * style.bevel
-  const win = { x: windowRect.x, y: windowRect.y, w: windowRect.w, h: windowRect.h }
-  paintMatBevel(ctx, win, bevel, style)
-  ctx.fillStyle = element('color').value
-  ctx.fillRect(win.x, win.y, win.w, win.h)
-  const tiles = memoryWall(ordered, win.w, win.h).map(t => ({...t, x: t.x + win.x, y: t.y + win.y}))
-  paintTiles(ctx, tiles, source.gap / 2)
-  paintWindowShade(ctx, win, unit)
-  if (caption) {
-    ctx.fillStyle = style.captionColor
-    ctx.textAlign = 'center'
-    ctx.textBaseline = 'middle'
-    ctx.font = `500 ${Math.round(unit * .021)}px ${serifStack}`
-    if ('letterSpacing' in ctx) ctx.letterSpacing = (unit * .0016).toFixed(2) + 'px'
-    ctx.fillText(caption, matRect.x + matRect.w / 2, win.y + win.h + foot * .52, matRect.w * .8)
+  if (plan.subtitle) {
+    ctx.fillStyle = art.subInk
+    ctx.font = `500 ${subSize}px ${serifStack}`
+    if ('letterSpacing' in ctx) ctx.letterSpacing = (unit * .0045).toFixed(2) + 'px'
+    ctx.fillText(plan.subtitle, cx, band.y + band.h * .72, band.w * .74)
     if ('letterSpacing' in ctx) ctx.letterSpacing = '0px'
   }
   ctx.restore()
-  return tiles
 }
 
 /* ── 액자: 갤러리 블랙 애쉬 ── */
@@ -1411,10 +1412,9 @@ function drawFrameOak(ctx, w, h, ordered, source) {
 function drawStamp(ctx,w,h,ordered,source) {
   const unit=Math.min(w,h),m=unit*.035
   ctx.save();ctx.fillStyle='#E7DCC4';ctx.fillRect(0,0,w,h)
-  ctx.fillStyle='#69563E';ctx.font=`600 ${unit*.016}px ${monoStack}`;ctx.textAlign='left';ctx.textBaseline='middle'
-  ctx.fillText(source.titleStyle === 'none' ? '' : source.title.trim()||'PICOLLA POST',m,m+unit*.018,w-m*2)
-  const top=m+unit*.045
-  const cells=grid(ordered,m,top,w-m*2,h-top-m)
+  const plan=titlePlan({...source, title: source.titleStyle === 'none' ? '' : (source.title.trim() || 'PICOLLA POST')},unit,unit*.07)
+  const top=m+plan.top
+  const cells=grid(ordered,m,top,w-m*2,h-top-m-plan.bottom)
   const tiles=[]
   for(const cell of cells){
     const pad=Math.min(cell.w,cell.h)*.075
@@ -1427,6 +1427,15 @@ function drawStamp(ctx,w,h,ordered,source) {
     const inset=Math.min(cw,ch)*.08
     const tile=fitPhotoTile({photo:cell.photo,x:x+inset,y:y+inset,w:cw-inset*2,h:ch-inset*2})
     fillPhoto(ctx,tile.photo,tile.x,tile.y,tile.w,tile.h);tiles.push(tile)
+  }
+  if(plan.has){
+    if(plan.center)paintCenterTitle(ctx,{x:m,y:m,w:w-m*2,h:h-m*2},plan,unit)
+    else{
+      const band=plan.placement==='top'
+        ?{x:m,y:m,w:w-m*2,h:plan.top}
+        :{x:m,y:h-m-plan.bottom,w:w-m*2,h:plan.bottom}
+      paintTitleBand(ctx,band,plan,unit,{ink:'#69563E',subInk:'rgba(105,86,62,.78)',family:monoStack,weight:600,align:'left',titleScale:.016,subScale:.012,titleAt:.52,subAt:.80})
+    }
   }
   ctx.restore();return tiles
 }
@@ -1574,27 +1583,35 @@ function honeycombCells(count, w, h) {
 function drawHoneycomb(ctx,w,h,ordered,source) {
   const unit=Math.min(w,h),margin=unit*.03
   ctx.save();paintStudioBackdrop(ctx,w,h,'#1C1711')
-  const caption=source.title.trim()||source.subtitle.trim(),foot=caption?unit*.07:0
-  const plan=honeycombCells(ordered.length,w-margin*2,h-margin*2-foot)
+  const title=titlePlan(source,unit,unit*.07)
+  const plan=honeycombCells(ordered.length,w-margin*2,h-margin*2-title.top-title.bottom)
   const tiles=[]
   if(plan){
     const line=Math.max(.6,unit*.0007)
     for(const cell of plan.cells){
-      const cx=cell.x+margin,cy=cell.y+margin
+      const cx=cell.x+margin,cy=cell.y+margin+title.top
       clipFill(ctx,ordered[cell.index],cx-plan.pitchX/2,cy-plan.r,plan.pitchX,plan.r*2,c=>hexPath(c,cx,cy,plan.r))
       tiles.push({photo:ordered[cell.index],x:cx-plan.pitchX/2,y:cy-plan.r,w:plan.pitchX,h:plan.r*2})
     }
     // 테두리는 사진을 모두 그린 뒤 한 번에. 이웃한 육각형이 겹쳐 그려도 선이 고르다.
     ctx.save()
     for(const cell of plan.cells){
-      const cx=cell.x+margin,cy=cell.y+margin
+      const cx=cell.x+margin,cy=cell.y+margin+title.top
       ctx.beginPath();hexPath(ctx,cx,cy,plan.r)
       ctx.strokeStyle='rgba(8,6,4,.45)';ctx.lineWidth=line*2.2;ctx.stroke()
       ctx.strokeStyle='rgba(226,197,140,.30)';ctx.lineWidth=line;ctx.stroke()
     }
     ctx.restore()
   }
-  if(caption){ctx.font=`500 ${unit*.02}px ${serifStack}`;ctx.fillStyle='#E5D3B3';ctx.textAlign='center';ctx.textBaseline='alphabetic';ctx.fillText(caption,w/2,h-margin*.45,w*.9)}
+  if(title.has){
+    if(title.center)paintCenterTitle(ctx,{x:margin,y:margin,w:w-margin*2,h:h-margin*2},title,unit)
+    else{
+      const band=title.placement==='top'
+        ?{x:margin,y:margin,w:w-margin*2,h:title.top}
+        :{x:margin,y:h-margin-title.bottom,w:w-margin*2,h:title.bottom}
+      paintTitleBand(ctx,band,title,unit,{ink:'#E5D3B3',subInk:'rgba(226,196,150,.74)',titleScale:.021,subScale:.014})
+    }
+  }
   ctx.restore();return tiles
 }
 
@@ -1650,27 +1667,35 @@ function diamondLattice(count, w, h) {
 function drawDiamond(ctx,w,h,ordered,source) {
   const unit=Math.min(w,h),m=unit*.03
   ctx.save();paintStudioBackdrop(ctx,w,h,'#1A1714')
-  const caption=source.title.trim()||source.subtitle.trim(),foot=caption?unit*.07:0
-  const plan=diamondLattice(ordered.length,w-m*2,h-m*2-foot)
+  const title=titlePlan(source,unit,unit*.07)
+  const plan=diamondLattice(ordered.length,w-m*2,h-m*2-title.top-title.bottom)
   const tiles=[]
   if(plan){
     const line=Math.max(.6,unit*.0007)
     for(const cell of plan.cells){
-      const cx=cell.x,cy=cell.y+m
+      const cx=cell.x,cy=cell.y+m+title.top
       clipFill(ctx,ordered[cell.index],cx-plan.a,cy-plan.b,plan.a*2,plan.b*2,c=>diamondPath(c,cx,cy,plan.a,plan.b))
       tiles.push({photo:ordered[cell.index],x:cx-plan.a,y:cy-plan.b,w:plan.a*2,h:plan.b*2})
     }
     // 아가일 격자선: 모든 사진을 그린 뒤 한 번에 그어야 이웃한 변도 고르다.
     ctx.save()
     for(const cell of plan.cells){
-      const cx=cell.x,cy=cell.y+m
+      const cx=cell.x,cy=cell.y+m+title.top
       ctx.beginPath();diamondPath(ctx,cx,cy,plan.a,plan.b)
       ctx.strokeStyle='rgba(8,6,4,.42)';ctx.lineWidth=line*2.1;ctx.stroke()
       ctx.strokeStyle='rgba(226,197,140,.28)';ctx.lineWidth=line;ctx.stroke()
     }
     ctx.restore()
   }
-  if(caption){ctx.font=`500 ${unit*.02}px ${serifStack}`;ctx.fillStyle='#E5D3B3';ctx.textAlign='center';ctx.textBaseline='alphabetic';ctx.fillText(caption,w/2,h-m*.45,w*.9)}
+  if(title.has){
+    if(title.center)paintCenterTitle(ctx,{x:m,y:m,w:w-m*2,h:h-m*2},title,unit)
+    else{
+      const band=title.placement==='top'
+        ?{x:m,y:m,w:w-m*2,h:title.top}
+        :{x:m,y:h-m-title.bottom,w:w-m*2,h:title.bottom}
+      paintTitleBand(ctx,band,title,unit,{ink:'#E5D3B3',subInk:'rgba(226,196,150,.74)',titleScale:.021,subScale:.014})
+    }
+  }
   ctx.restore();return tiles
 }
 
@@ -1707,10 +1732,10 @@ function drawMandala(ctx,w,h,ordered,source) {
   const unit=Math.min(w,h)
   ctx.save();paintStudioBackdrop(ctx,w,h,'#241C15')
   const count=ordered.length,tiles=[]
+  const title=titlePlan(source,unit,unit*.072)
   if(count){
-    const caption=source.title.trim()||source.subtitle.trim(),foot=caption?unit*.072:0
-    const cx=w/2,cy=(h-foot)/2
-    const maxR=Math.min(w*.465,(h-foot)*.465)
+    const cx=w/2,cy=title.top+(h-title.top-title.bottom)/2
+    const maxR=Math.min(w*.465,(h-title.top-title.bottom)*.465)
     const rings=mandalaPlan(Math.max(0,count-1))
     const outer=rings.length?rings[rings.length-1].orbit+rings[rings.length-1].radius:1
     const s=maxR/outer
@@ -1741,7 +1766,15 @@ function drawMandala(ctx,w,h,ordered,source) {
       ctx.strokeStyle='rgba(226,197,140,.30)';ctx.lineWidth=Math.max(.6,unit*.0007);ctx.stroke()
     }
     ctx.restore()
-    if(caption){ctx.font=`500 ${unit*.02}px ${serifStack}`;ctx.fillStyle='#E5D3B3';ctx.textAlign='center';ctx.textBaseline='alphabetic';ctx.fillText(caption,w/2,h-unit*.022,w*.9)}
+    if(title.has){
+      if(title.center)paintCenterTitle(ctx,{x:0,y:0,w,h},title,unit)
+      else{
+        const band=title.placement==='top'
+          ?{x:0,y:0,w:w,h:title.top}
+          :{x:0,y:h-title.bottom,w:w,h:title.bottom}
+        paintTitleBand(ctx,band,title,unit,{ink:'#E5D3B3',subInk:'rgba(226,196,150,.74)',titleScale:.021,subScale:.014})
+      }
+    }
   }
   ctx.restore();return tiles
 }
@@ -1770,10 +1803,10 @@ function drawArch(ctx,w,h,ordered,source) {
   ctx.fillStyle=studioTexture(ctx,'canvas',unit);ctx.fillRect(0,0,w,h)
   ctx.globalCompositeOperation='source-over';ctx.globalAlpha=1
   const tiles=[]
+  const title=titlePlan(source,unit,unit*.09)
   if(count){
-    const caption=source.title.trim()||source.subtitle.trim(),foot=caption?unit*.09:0
     const m=unit*.055,gap=unit*.026,aspect=1.34
-    const W=w-m*2,H=h-m*2-foot
+    const W=w-m*2,H=h-m*2-title.top-title.bottom
     let best=null
     for(let cols=1;cols<=count;cols++){
       const rows=Math.ceil(count/cols)
@@ -1786,7 +1819,7 @@ function drawArch(ctx,w,h,ordered,source) {
     const {cols,rows,cw}=best
     const ch=cw*aspect
     const blockW=cols*cw+(cols-1)*gap,blockH=rows*ch+(rows-1)*gap
-    const x0=m+(W-blockW)/2,y0=m+(H-blockH)/2
+    const x0=m+(W-blockW)/2,y0=m+title.top+(H-blockH)/2
     const line=Math.max(.8,unit*.0011)
     for(let i=0;i<count;i++){
       const row=Math.floor(i/cols)
@@ -1813,12 +1846,14 @@ function drawArch(ctx,w,h,ordered,source) {
       ctx.restore()
       tiles.push({photo:ordered[i],x,y,w:cw,h:ch})
     }
-    if(caption){
-      ctx.fillStyle='rgba(52,42,30,.8)';ctx.textAlign='center';ctx.textBaseline='alphabetic'
-      ctx.font=`500 ${Math.round(unit*.021)}px ${serifStack}`
-      if('letterSpacing' in ctx)ctx.letterSpacing=(unit*.004).toFixed(2)+'px'
-      ctx.fillText(caption,w/2,h-m*.45,w-m*2)
-      if('letterSpacing' in ctx)ctx.letterSpacing='0px'
+    if(title.has){
+      if(title.center)paintCenterTitle(ctx,{x:m,y:m+title.top,w:w-m*2,h:H},title,unit)
+      else{
+        const band=title.placement==='top'
+          ?{x:m,y:m,w:w-m*2,h:title.top}
+          :{x:m,y:h-m-title.bottom,w:w-m*2,h:title.bottom}
+        paintTitleBand(ctx,band,title,unit,{ink:'rgba(52,42,30,.84)',subInk:'rgba(52,42,30,.62)',titleScale:.024,subScale:.015})
+      }
     }
   }
   ctx.restore();return tiles
@@ -1836,10 +1871,10 @@ function drawDiptych(ctx,w,h,ordered,source) {
   wash.addColorStop(1,'rgba(150,132,104,.10)')
   ctx.fillStyle=wash;ctx.fillRect(0,0,w,h)
   const tiles=[]
+  const title=titlePlan(source,unit,unit*.085)
   if(count){
-    const caption=source.title.trim()||source.subtitle.trim(),foot=caption?unit*.085:0
     const m=unit*.045,gap=unit*.012
-    const area={x:m,y:m,w:w-m*2,h:h-m*2-foot}
+    const area={x:m,y:m+title.top,w:w-m*2,h:h-m*2-title.top-title.bottom}
     const put=(photo,x,y,tw,th)=>{
       fillPhoto(ctx,photo,x,y,tw,th)
       tiles.push({photo,x,y,w:tw,h:th})
@@ -1868,14 +1903,19 @@ function drawDiptych(ctx,w,h,ordered,source) {
       const rows=justified(ordered.slice(2),area.w,restH,false)
       for(const tile of rows) put(tile.photo,area.x+tile.x,restY+tile.y,tile.w,tile.h)
     }
-    if(caption){
-      ctx.fillStyle='rgba(54,44,32,.82)';ctx.textAlign='left';ctx.textBaseline='middle'
-      ctx.font=`500 ${Math.round(unit*.021)}px ${serifStack}`
-      ctx.fillText(caption,area.x,h-m*.42,area.w*.7)
-      ctx.textAlign='right'
-      ctx.fillStyle='rgba(54,44,32,.5)'
-      ctx.font=`500 ${Math.round(unit*.014)}px ${monoStack}`
-      ctx.fillText(String(count).padStart(2,'0'),area.x+area.w,h-m*.42)
+    if(title.has){
+      if(title.center)paintCenterTitle(ctx,area,title,unit)
+      else{
+        const band=title.placement==='top'
+          ?{x:m,y:m,w:w-m*2,h:title.top}
+          :{x:m,y:h-m-title.bottom,w:w-m*2,h:title.bottom}
+        paintTitleBand(ctx,band,title,unit,{ink:'rgba(54,44,32,.86)',subInk:'rgba(54,44,32,.66)',titleScale:.022,subScale:.014,align:'left',titleAt:.52,subAt:.8})
+        if(title.subtitle){
+          ctx.fillStyle='rgba(54,44,32,.5)';ctx.textAlign='right';ctx.textBaseline='middle'
+          ctx.font=`500 ${Math.round(unit*.014)}px ${monoStack}`
+          ctx.fillText(String(count).padStart(2,'0'),m+(w-m*2),band.y+band.h*.52)
+        }
+      }
     }
   }
   ctx.restore();return tiles
@@ -1896,13 +1936,18 @@ function drawTimeline(ctx,w,h,ordered,source) {
     group.photos.push(entry.photo)
   }
   const fallback=dated.filter(e=>e.stamp?.source==='파일 날짜').length
-  ctx.fillStyle='#3B342A';ctx.textAlign='left';ctx.textBaseline='middle'
-  ctx.font=`500 ${unit*.029}px ${serifStack}`
-  ctx.fillText(source.titleStyle === 'none' ? '' : source.title.trim() || L('시간을 따라 모은 순간'),margin,margin+unit*.018,w-margin*2)
-  ctx.font=`400 ${unit*.013}px system-ui`
-  ctx.fillStyle='#786E60'
-  ctx.fillText(source.titleStyle === 'none' ? '' : source.subtitle.trim() || (fallback ? L('월별 기록 · 파일 날짜로 정리한 사진 {n}장',{n:fallback}) : L('촬영일로 정리한 월별 기록')),margin,margin+unit*.055,w-margin*2)
-  const y=margin+unit*.085,areaH=h-y-margin,tiles=[]
+  const title=titlePlan({
+    ...source,
+    title: source.titleStyle === 'none' ? '' : (source.title.trim() || L('시간을 따라 모은 순간')),
+    subtitle: source.titleStyle === 'none' ? '' : (source.subtitle.trim() || (fallback ? L('월별 기록 · 파일 날짜로 정리한 사진 {n}장',{n:fallback}) : L('촬영일로 정리한 월별 기록')))
+  },unit,unit*.085)
+  if(title.has&&!title.center){
+    const band=title.placement==='top'
+      ?{x:margin,y:margin,w:w-margin*2,h:title.top}
+      :{x:margin,y:h-margin-title.bottom,w:w-margin*2,h:title.bottom}
+    paintTitleBand(ctx,band,title,unit,{ink:'#3B342A',subInk:'#786E60',family:serifStack,subFamily:'system-ui, sans-serif',titleScale:.029,subScale:.013,align:'left',titleAt:.38,subAt:.78,spacing:.0006,subSpacing:.0004})
+  }
+  const y=margin+title.top,areaH=h-y-margin-title.bottom,tiles=[]
   if(groups.length){
     const regions=squarify(groups.map(group=>({photo:group,weight:Math.max(2,group.photos.length)})),margin,y,w-margin*2,areaH)
     for(const region of regions){
@@ -1918,6 +1963,7 @@ function drawTimeline(ctx,w,h,ordered,source) {
       paintTiles(ctx,boxes,Math.min(source.gap/2,unit*.0025));tiles.push(...boxes)
     }
   }
+  if(title.center)paintCenterTitle(ctx,{x:0,y:0,w,h},title,unit)
   ctx.restore();return tiles
 }
 
@@ -2397,7 +2443,35 @@ function compositionTitle(composition) {
   return element('title').value.trim()
 }
 
+/* 편집실은 한 페이지 안의 화면이다. 그런데도 브라우저의 뒤로가기 단추와 아이폰의
+   '왼쪽에서 오른쪽으로 미는' 제스처가 첫 화면으로 돌아오도록, 편집실에 들어설 때
+   히스토리에 항목을 하나 쌓고 popstate에서 받는다. 열려 있는 창(모달)이 있으면
+   뒤로가기는 그 창만 닫고 편집실에 그대로 머문다. */
+const EDITOR_HISTORY = { picollaView: 'editor' }
+function pushEditorHistory() {
+  try { window.history.pushState(EDITOR_HISTORY, '') } catch {}
+}
+function leaveEditor() {
+  view = 'welcome'
+  hideLoupe()
+  selectPhoto(undefined)
+  refresh()
+  window.scrollTo(0, 0)
+  ;(element('start-photos') || element('home')).focus({ preventScroll: true })
+}
+window.addEventListener('popstate', event => {
+  const open = Array.from(document.querySelectorAll('dialog[open]')).pop()
+  if (open) {
+    open.close()
+    if (view === 'editor' && !event.state?.picollaView) pushEditorHistory()
+    return
+  }
+  if (view !== 'editor' || event.state?.picollaView === 'editor') return
+  leaveEditor()
+})
+
 function enterEditor() {
+  if (view !== 'editor') pushEditorHistory()
   view = 'editor'
   refresh()
   revealCanvas()
@@ -2405,12 +2479,9 @@ function enterEditor() {
   element('editor-title').focus({ preventScroll: true })
 }
 element('home').onclick = () => {
-  view = 'welcome'
-  hideLoupe()
-  selectPhoto(undefined)
-  refresh()
-  window.scrollTo(0, 0)
-  ;(element('start-photos') || element('home')).focus({ preventScroll: true })
+  // 바로 앞 기록이 편집실이면 뒤로가기와 같은 길로 나간다(기록이 쌓이지 않게).
+  if (window.history.state?.picollaView === 'editor') { window.history.back(); return }
+  leaveEditor()
 }
 element('resume').onclick = () => enterEditor()
 if (element('start-photos')) element('start-photos').onclick = () => openImport('replace')
@@ -2449,9 +2520,15 @@ function openLayoutChooser() {
     button.type = 'button'
     button.setAttribute('aria-label', L('{name} 구도 선택', { name: L(composition.name) }))
     button.setAttribute('aria-pressed', String(element('layout').value === composition.mode))
-    const art = document.createElement('canvas')
-    art.setAttribute('aria-hidden', 'true')
-    art.dataset.mode = composition.mode
+    // 사용자의 사진을 카드마다 다시 그리면 느리고 사진이 겹쳐 어수선하다.
+    // 이미 만들어 둔 대표 예시 한 장으로 구도만 또렷하게 보여 준다.
+    const art = document.createElement('img')
+    art.src = 'showcase/layout-' + composition.mode + '.jpg'
+    art.alt = ''
+    art.loading = 'lazy'
+    art.decoding = 'async'
+    art.width = 900
+    art.height = 675
     const name = document.createElement('strong')
     name.textContent = L(composition.name)
     const note = document.createElement('small')
@@ -2467,15 +2544,6 @@ function openLayoutChooser() {
     list.append(button)
   }
   if (!dialog.open) dialog.showModal()
-  const queue = [...list.querySelectorAll('canvas')]
-  const paintNext = () => {
-    if (run !== layoutPreviewRun || !dialog.open) return
-    const canvas = queue.shift()
-    if (!canvas) return
-    draw(canvas, 300, { mode: canvas.dataset.mode })
-    requestAnimationFrame(paintNext)
-  }
-  requestAnimationFrame(paintNext)
 }
 if (element('open-layouts')) element('open-layouts').onclick = openLayoutChooser
 if (element('back-proofs')) element('back-proofs').onclick = openLayoutChooser
@@ -2706,7 +2774,7 @@ element('restore-photo').onclick = () => {
   photos.splice(lastRemoved.index, 0, lastRemoved.photo)
   lastRemoved = undefined
   element('restore-photo').hidden = true
-  if (view === 'welcome') view = 'editor'
+  if (view === 'welcome') enterEditor()
   showPhotos()
   refresh()
   showStatus(L('사진을 다시 담았습니다.'))
@@ -3431,14 +3499,16 @@ element('save').onclick = async () => {
   disabled.forEach(({node}) => { node.disabled = true })
   let upgrades = []
   button.disabled = true
-  status.textContent = tr('저장할 이미지를 만들고 있어요…')
+  status.textContent = tr('완성된 한 장을 만드는 중…')
   try {
     await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))
     upgrades = await prepareExportImages(requests, (done, total) => {
-      status.textContent = tr('선명하게 저장할 원본 사진을 준비하고 있어요… {done} / {total}장', { done, total })
+      status.textContent = tr('한 장으로 담기 좋게 원본 사진을 선명하게 준비하고 있어요… {done} / {total}', { done, total })
     })
-    status.textContent = tr('저장할 이미지를 만들고 있어요…')
+    status.textContent = tr('완성된 한 장을 만드는 중…')
     await new Promise(resolve => requestAnimationFrame(resolve))
+    // 액자 구도는 액자 사진이 다 도착한 뒤에 그려야 액자 없는 결과가 나오지 않는다.
+    if (typeof ensureFrameArt === 'function') await ensureFrameArt(element('layout').value)
     // Only the synchronous render sees high-resolution images. The live collage
     // and its existing preview URLs remain intact, even if rendering throws.
     const originals = upgrades.map(({photo}) => ({photo, img: photo.img}))
@@ -3463,12 +3533,27 @@ element('save').onclick = async () => {
     image.src = url
     image.hidden = false
     const share = element('share-export')
-    share.hidden = true
-    try { share.hidden = !(navigator.share && navigator.canShare && navigator.canShare({ files: [file] })) } catch {}
-    element('export-note').textContent = share.hidden
-      ? tr('이미지 다운로드를 눌러 저장하세요. 사진이 새 화면에 열리면 이미지를 길게 눌러 저장할 수 있어요.')
-      : tr('사진 앱에 담으려면 공유 메뉴에서 ‘이미지 저장’을 선택하세요. 파일로 내려받을 수도 있어요.')
-    status.textContent = tr('이미지가 준비됐습니다. 저장 방법을 선택하세요.')
+    const touch = window.matchMedia('(hover: none), (pointer: coarse)').matches
+    let canShare = false
+    try { canShare = Boolean(navigator.share && navigator.canShare && navigator.canShare({ files: [file] })) } catch {}
+    // 아이폰·안드로이드에서는 공유 시트로 바로 사진 앱에 넣는 길을 첫 단추로 둔다.
+    share.hidden = !canShare
+    if (canShare) {
+      share.textContent = tr('사진 앱에 저장')
+      share.className = 'primary'
+      link.className = 'secondary'
+      link.textContent = tr('기기에 파일로 저장')
+    } else {
+      share.className = 'primary'
+      link.className = 'primary'
+      link.textContent = tr('이미지 내려받기')
+    }
+    const hint = element('export-hint')
+    if (hint) hint.hidden = !(canShare || touch)
+    element('export-note').textContent = canShare
+      ? tr('‘사진 앱에 저장’을 누르면 공유 시트가 열립니다.')
+      : tr('이미지 내려받기를 눌러 저장하세요. 사진이 새 화면에 열리면 이미지를 길게 눌러 저장할 수 있어요.')
+    status.textContent = tr('완성된 한 장이 준비됐습니다. 저장 방법을 고르세요.')
     element('export-dialog').showModal()
   } catch {
     status.textContent = tr('원본 사진 또는 저장 이미지를 준비하지 못했습니다. 기존 작업은 그대로입니다. 출력 크기를 줄이거나 원본 사진을 기기에 다운로드한 뒤 다시 저장해 주세요.')
