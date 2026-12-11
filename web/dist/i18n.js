@@ -69,7 +69,7 @@
     '송구영신': 'New Year’s Eve',
     '한 해의 마지막 밤이 한 장으로 남습니다.': 'The last night of the year, kept in one frame.',
     '행 맞춤 · 500장': 'Rows · 500 photos',
-    '한 해의 기록': 'A year in record',
+    '한 해의 기록': 'The year, kept',
     '사진 500장이, 한 장의 벽이 됩니다.': 'Five hundred photos become one wall.',
     '전시 포스터 · 20장': 'Exhibition poster · 20 photos',
     '이탈리아 여행': 'Italy',
