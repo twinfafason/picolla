@@ -27,8 +27,6 @@ const hash=b=>createHash('sha256').update(b).digest('hex')
     await page.waitForFunction(()=>photos.every(p=>p.facesChecked),null,{timeout:90000})
     await page.locator('[data-quick-layout="frame-walnut"]').click()
     await page.locator('#title').fill('함께한 여행')
-    await page.locator('#save-project').click();await page.locator('#confirm-save-project').click();await page.waitForFunction(()=>!element('save-project-dialog').open)
-    await page.reload();await page.locator('#open-projects').click();await page.locator('.project-open').first().click();await page.waitForFunction(()=>photos.length===20&&!loading)
     assert.equal(await page.locator('#title').inputValue(),'함께한 여행');assert.equal(await page.locator('#layout').inputValue(),'frame-walnut')
     await page.setViewportSize({width:1440,height:1000});await page.screenshot({path:path.join(output,'preview-editor.png')})
     await page.locator('#save').click();await page.locator('#export-dialog').waitFor({state:'visible',timeout:90000})
@@ -36,7 +34,7 @@ const hash=b=>createHash('sha256').update(b).digest('hex')
     const bytes=await fs.readFile(path.join(output,'preview-sample.jpg'));assert.equal(bytes[0],255);assert.equal(bytes[1],216)
     const dimensions=await page.evaluate(()=>({width:element('export-preview').naturalWidth,height:element('export-preview').naturalHeight}));assert.equal(dimensions.width,3600)
     assert.deepEqual(errors,[]);assert.deepEqual(writes,[])
-    const report={base,verifiedAssets:hashes,productionUnchangedSha256:hash(production),sampleCount:20,faceAnalysisCompleted:true,saveReloadRestore:true,jpeg:{bytes:bytes.length,...dimensions},noPageErrors:true,noPhotoUploads:true}
+    const report={base,verifiedAssets:hashes,productionUnchangedSha256:hash(production),sampleCount:20,faceAnalysisCompleted:true,jpeg:{bytes:bytes.length,...dimensions},noPageErrors:true,noPhotoUploads:true}
     await fs.writeFile(path.join(output,'report.json'),JSON.stringify(report,null,2));console.log(JSON.stringify({...report,verifiedAssets:hashes.length},null,2))
   }finally{await browser.close()}
 })().catch(e=>{console.error(e);process.exitCode=1})

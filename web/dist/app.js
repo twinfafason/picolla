@@ -2096,7 +2096,7 @@ async function* scanDroppedFolder(directory, path = '') {
   }
 }
 
-// Import is a transaction: the current project stays intact until a new batch is ready.
+// Import is a transaction: the current work stays intact until a new batch is ready.
 const MAX_PHOTOS = 500
 const fileReadTimeout = 90000
 const decodeTimeout = 45000
@@ -2669,7 +2669,7 @@ element('save').onclick = async () => {
   const [outputWidth, outputHeight] = element('size').value.split(',').map(Number)
   const requests = exportResolutionRequests(previewTiles.map(tile => ({...tile})), outputWidth, outputHeight, preview.width, preview.height)
   const frozen = [document.querySelector('.desk'), element('library')].filter(Boolean).map(node => ({node, inert: node.inert}))
-  const disabled = ['open-layouts', 'format', 'home', 'save-project', 'open-projects', 'new-project', 'open-folder'].map(element).filter(Boolean).map(node => ({node, disabled: node.disabled}))
+  const disabled = ['open-layouts', 'format', 'home', 'new-project', 'open-folder'].map(element).filter(Boolean).map(node => ({node, disabled: node.disabled}))
   frozen.forEach(({node}) => { node.inert = true })
   disabled.forEach(({node}) => { node.disabled = true })
   let upgrades = []
@@ -2682,7 +2682,7 @@ element('save').onclick = async () => {
     })
     status.textContent = '저장할 이미지를 만들고 있어요…'
     await new Promise(resolve => requestAnimationFrame(resolve))
-    // Only the synchronous render sees high-resolution images. The live project
+    // Only the synchronous render sees high-resolution images. The live collage
     // and its existing preview URLs remain intact, even if rendering throws.
     const originals = upgrades.map(({photo}) => ({photo, img: photo.img}))
     try {

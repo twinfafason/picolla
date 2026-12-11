@@ -1,5 +1,5 @@
-/* Browser acceptance: 27 real layouts, thumbnails, mobile import, face fallback,
-   and saving an edited project again. Public bundled samples only.
+/* Browser acceptance: 27 real layouts, thumbnails, mobile import and the face
+   fallback. Public bundled samples only.
    NODE_PATH=/tmp/picolla-tools/node_modules node web/tests/browser-visual.cjs
    Set PICOLLA_UPDATE_THUMBNAILS=1 to regenerate the 27 layout examples. */
 const {chromium}=require('playwright')
@@ -32,23 +32,13 @@ const path=require('node:path')
     await page.waitForFunction(()=>photos.every(p=>p.facesChecked),null,{timeout:90000})
     const faces=await page.evaluate(()=>photos.reduce((n,p)=>n+(p.faces?.length||0),0));
     results.push({sampleFaces:faces})
-    // Save, reload, append, save the same project again, then verify count and style.
+    // Edit the title and layout, then append one more photo in the same session.
     await page.locator('#title').fill('검수용 여행 기록')
     await page.locator('#layout').selectOption('frame-walnut')
-    await page.locator('#save-project').click();await page.locator('#confirm-save-project').click()
-    await page.waitForFunction(()=>element('project-status').textContent.includes('보관했'))
-    await page.reload();await page.locator('#open-projects').click();await page.locator('.project-open').first().click()
-    await page.waitForFunction(()=>photos.length===20&&!loading)
-    assert.equal(await page.locator('#layout').inputValue(),'frame-walnut')
     await page.evaluate(async()=>{const b=await(await fetch('samples/01.jpg')).blob();await addPhotos([new File([b],'added.jpg',{type:'image/jpeg',lastModified:1})],[],false,{mode:'append'})})
-    await page.locator('#save-project').click();await page.locator('#confirm-save-project').click()
-    await page.waitForFunction(()=>!element('save-project-dialog').open)
-    await page.reload();await page.locator('#open-projects').click()
-    await page.locator('.project-open').first().waitFor()
-    assert.equal(await page.locator('.project-open').count(),1)
-    await page.locator('.project-open').first().click();await page.waitForFunction(()=>photos.length===21&&!loading)
+    assert.equal(await page.evaluate(()=>photos.length),21)
     assert.equal(await page.locator('#title').inputValue(),'검수용 여행 기록');assert.equal(await page.locator('#layout').inputValue(),'frame-walnut')
-    results.push({resaveSameProject:true,restoredCount:21,restoredTitleAndStyle:true})
+    results.push({appendToWork:true,count:21,titleAndStyleKept:true})
     await page.evaluate(async()=>{clearProject();await loadSamples()})
     await page.waitForFunction(()=>photos.every(p=>p.facesChecked),null,{timeout:90000})
     const layouts=await page.evaluate(()=>{

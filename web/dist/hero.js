@@ -129,12 +129,30 @@
 })();
 
 /* Pickle hero nav wiring — every control reuses an existing real action:
-   brand -> the existing home button; menu circle -> the existing "내 작품"
-   projects button in the masthead. No fake sign-in is added. */
+   brand -> the existing home button; menu circle -> the section links that the
+   wide layout shows inline. No fake sign-in is added. */
 (() => {
   const click = id => { const el = document.getElementById(id); if (el) el.click() }
   const brand = document.getElementById('pickle-home')
   if (brand) brand.addEventListener('click', () => click('home'))
   const menu = document.getElementById('hero-menu')
-  if (menu) menu.addEventListener('click', () => click('open-projects'))
+  const panel = document.getElementById('hero-menu-panel')
+  if (!menu || !panel) return
+  const setOpen = open => {
+    panel.hidden = !open
+    menu.setAttribute('aria-expanded', String(open))
+  }
+  menu.addEventListener('click', event => {
+    event.stopPropagation()
+    setOpen(panel.hidden)
+  })
+  panel.addEventListener('click', event => {
+    if (event.target.closest('a')) setOpen(false)
+  })
+  document.addEventListener('click', event => {
+    if (!panel.hidden && !panel.contains(event.target) && !menu.contains(event.target)) setOpen(false)
+  })
+  document.addEventListener('keydown', event => {
+    if (event.key === 'Escape' && !panel.hidden) { setOpen(false); menu.focus() }
+  })
 })()
