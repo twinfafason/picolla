@@ -13,6 +13,7 @@ const preview = element('preview')
 let loading = false
 let view = 'welcome'
 let projectName = ''
+let lastFolders = null
 let exampleProject = false
 let selectedPhoto
 let lastRemoved
@@ -2788,16 +2789,21 @@ async function readExifDate(file) {
 }
 
 function showFolders(folders) {
+  lastFolders = folders
   const summary = element('folder-summary')
   summary.hidden = folders.length === 0
   summary.replaceChildren()
-  for (const { name, counts } of folders) {
+  for (const folder of folders) {
+    const { name, counts } = folder
+    /* The bundled sample folder carries our own name, so it follows the
+       language; a folder the visitor chose keeps its own name. */
+    const label = folder.sample ? L(name) : name
     const root = counts.get('') || 0
     const subfolders = [...counts].filter(([path]) => path)
     const nested = subfolders.reduce((total, [, count]) => total + count, 0)
     const text = nested
-      ? L('{name} · {n}장 · 하위 {nested}장', { name, n: root.toLocaleString('ko-KR'), nested: nested.toLocaleString('ko-KR') })
-      : L('{name} · {n}장', { name, n: root.toLocaleString('ko-KR') })
+      ? L('{name} · {n}장 · 하위 {nested}장', { name: label, n: root.toLocaleString('ko-KR'), nested: nested.toLocaleString('ko-KR') })
+      : L('{name} · {n}장', { name: label, n: root.toLocaleString('ko-KR') })
     if (!subfolders.length) {
       const line = document.createElement('p')
       line.textContent = text
@@ -2805,9 +2811,9 @@ function showFolders(folders) {
       continue
     }
     const group = document.createElement('details')
-    const label = document.createElement('summary')
-    label.textContent = text
-    group.append(label)
+    const trigger = document.createElement('summary')
+    trigger.textContent = text
+    group.append(trigger)
     const list = document.createElement('ul')
     for (const [path, count] of subfolders.sort(([a], [b]) => a.localeCompare(b, 'ko'))) {
       const entry = document.createElement('li')
@@ -3127,7 +3133,7 @@ async function addPhotos(files, folders = [], sample = false, options = {}) {
       photos.splice(0).forEach(releasePhoto)
       resetProjectSettings()
       exampleProject = sample
-      projectName = folders[0]?.name || ''
+      projectName = sample ? '' : (folders[0]?.name || '')
     }
     photos.push(...ready)
     if (run.mode !== 'append' && typeof PhotoEngine !== 'undefined') {
@@ -3217,7 +3223,7 @@ async function loadSamples() {
       return new File([await response.blob()], name, {type:'image/jpeg', lastModified:0})
     }
   }))
-  await addPhotos([], [{name:'예시 사진 20장', scan}], true)
+  await addPhotos([], [{name:'예시 사진 20장', scan, sample:true}], true)
 }
 window.picollaStartWithLayout = async ({ mode, shape, letter } = {}) => {
   if (loading || !mode) return
@@ -3591,5 +3597,9 @@ refresh()
    the canvas, not written into the DOM — and re-writes the editor labels
    through L(). Everything else is handled by the i18n DOM pass. */
 if (typeof window !== 'undefined' && window.PicollaLang) {
-  window.PicollaLang.onChange(() => refresh())
+  window.PicollaLang.onChange(() => {
+    refresh()
+    if (photos.length) showPhotos()
+    if (lastFolders) showFolders(lastFolders)
+  })
 }

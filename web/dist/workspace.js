@@ -11,7 +11,13 @@
     : vars
       ? source.replace(/\{(\w+)\}/g, (whole, key) => (vars[key] != null ? String(vars[key]) : whole))
       : source
-  const say = text => { element('photo-review-status').textContent = text }
+  /* The review line is our own copy, so it is written through L() and re-said
+     when the reader changes language. */
+  let lastSaid = null
+  const say = (source, vars) => {
+    lastSaid = { source, vars }
+    element('photo-review-status').textContent = L(source, vars)
+  }
 
   function stopAnalysis() {
     generation++
@@ -64,14 +70,14 @@
   async function analyze() {
     if (!photos.length || loading || exporting || analysisRunning) return
     if (photos.every(photo => photo.facesChecked)) {
-      updateReview(); say(L('얼굴 위치 확인 완료 · 단체사진과 대표로 고른 사진을 우선합니다.')); return
+      updateReview(); say('얼굴 위치 확인 완료 · 단체사진과 대표로 고른 사진을 우선합니다.'); return
     }
     const run = ++generation
     analysisRunning = true
     updateReview()
     const batch = photos.slice()
     let completed = 0, failed = false
-    say(L('작품이 완성됐어요. 얼굴 위치와 사진 후보를 확인하고 있어요.'))
+    say('작품이 완성됐어요. 얼굴 위치와 사진 후보를 확인하고 있어요.')
     await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))
     for (const photo of batch) {
       if (run !== generation || loading || exporting) break
@@ -83,14 +89,14 @@
         }
       } catch { if (run !== generation) break; failed = true; break }
       completed++
-      if (completed % 10 === 0) say(L('얼굴 위치 확인 {done} / {total}장 · 지금도 편집하고 저장할 수 있어요', { done: completed, total: batch.length }))
+      if (completed % 10 === 0) say('얼굴 위치 확인 {done} / {total}장 · 지금도 편집하고 저장할 수 있어요', { done: completed, total: batch.length })
       await pause()
     }
     if (run !== generation) return
     analysisRunning = false
     worker?.terminate(); worker = null
     updateReview()
-    say(failed ? L('얼굴 위치를 자동 확인하지 못했어요. 사진을 눌러 잘린 부분을 살펴볼 수 있어요.') : L('얼굴 위치 확인 완료 · 단체사진과 대표로 고른 사진을 우선합니다.'))
+    say(failed ? '얼굴 위치를 자동 확인하지 못했어요. 사진을 눌러 잘린 부분을 살펴볼 수 있어요.' : '얼굴 위치 확인 완료 · 단체사진과 대표로 고른 사진을 우선합니다.')
     if (!loading && !exporting) refresh()
   }
 
@@ -139,7 +145,7 @@
       selectPhoto(undefined); showPhotos(); refresh(); updateReview()
       element('restore-reviewed').hidden = false
       element('photo-review-dialog').close()
-      say(L('{n}장을 작품에서 뺐어요. 원본은 그대로이며 되돌릴 수 있어요.', { n: chosen.size }))
+      say('{n}장을 작품에서 뺐어요. 원본은 그대로이며 되돌릴 수 있어요.', { n: chosen.size })
       analyze()
     }
     element('photo-review-dialog').showModal()
@@ -160,4 +166,10 @@
     element('layout').value = button.dataset.quickLayout; commit(); revealCanvas()
   }
   window.picollaWorkspace = {stopAnalysis, newProject, analyze, updateReview}
+  if (typeof window !== 'undefined' && window.PicollaLang) {
+    window.PicollaLang.onChange(() => {
+      if (!lastSaid) return
+      element('photo-review-status').textContent = L(lastSaid.source, lastSaid.vars)
+    })
+  }
 })()
