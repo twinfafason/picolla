@@ -21,7 +21,7 @@ const values={filter:'none',color:'#29292c',shape:'circle',letter:'PICOLLA',gap:
 const elements = Object.fromEntries(Object.entries(values).map(([id,value])=>[id,{value,checked:false}]))
 elements.layout={value:'grid',options:modes.map(value=>({value,label:value,parentElement:{label:'test'}}))}
 elements.preview={getContext:context}
-const sandbox={console,Date,Math,Map,Set,Uint8ClampedArray,Path2D:function(){return context()},
+const sandbox={PhotoEngine:require('../dist/photo-engine.js'),console,Date,Math,Map,Set,Uint8ClampedArray,Path2D:function(){return context()},
   document:{getElementById:id=>elements[id]||{},createElement:()=>({getContext:context})}}
 vm.createContext(sandbox)
 vm.runInContext(source+'\nthis.api={grid,justified,layout,specialLayouts,photoDateValue,drawAdaptiveFilm};',sandbox)
@@ -43,7 +43,7 @@ for(const count of counts)for(const [w,h]of sizes){
       const bw=Math.abs(t.w*Math.cos(angle))+Math.abs(t.h*Math.sin(angle))
       const bh=Math.abs(t.w*Math.sin(angle))+Math.abs(t.h*Math.cos(angle))
       assert(cx-bw/2>=-0.01&&cy-bh/2>=-0.01&&cx+bw/2<=w+.01&&cy+bh/2<=h+.01,`${label}: photo extends outside export`)
-      if(['grid','rows','columns'].includes(mode))assert(Math.abs(t.w/t.h-t.photo.img.width/t.photo.img.height)<1e-7,`${label}: source aspect ratio changed`)
+      if(['rows','columns'].includes(mode))assert(Math.abs(t.w/t.h-t.photo.img.width/t.photo.img.height)<1e-7,`${label}: source aspect ratio changed`)
     }
     if(['filmstrip','contactsheet','frontpage','frame-gallery','frame-gold','frame-walnut','timeline'].includes(mode)&&count>=78){
       assert(Math.min(...tiles.map(t=>Math.min(t.w,t.h)))>Math.min(w,h)*.008,`${label}: microscopic sliver`)

@@ -1,0 +1,107 @@
+[
+  {
+    "homeWidth": 320,
+    "overflow": false,
+    "titleFont": "system-ui, -apple-system, \"system-ui\", \"Apple SD Gothic Neo\", \"Malgun Gothic\", sans-serif",
+    "titleStyle": "normal",
+    "headingFont": "system-ui, -apple-system, \"system-ui\", \"Apple SD Gothic Neo\", \"Malgun Gothic\", sans-serif",
+    "brand": "\"Playfair Display\", Georgia, serif"
+  },
+  {
+    "homeWidth": 390,
+    "overflow": false,
+    "titleFont": "system-ui, -apple-system, \"system-ui\", \"Apple SD Gothic Neo\", \"Malgun Gothic\", sans-serif",
+    "titleStyle": "normal",
+    "headingFont": "system-ui, -apple-system, \"system-ui\", \"Apple SD Gothic Neo\", \"Malgun Gothic\", sans-serif",
+    "brand": "\"Playfair Display\", Georgia, serif"
+  },
+  {
+    "homeWidth": 768,
+    "overflow": false,
+    "titleFont": "system-ui, -apple-system, \"system-ui\", \"Apple SD Gothic Neo\", \"Malgun Gothic\", sans-serif",
+    "titleStyle": "normal",
+    "headingFont": "system-ui, -apple-system, \"system-ui\", \"Apple SD Gothic Neo\", \"Malgun Gothic\", sans-serif",
+    "brand": "\"Playfair Display\", Georgia, serif"
+  },
+  {
+    "homeWidth": 1440,
+    "overflow": false,
+    "titleFont": "system-ui, -apple-system, \"system-ui\", \"Apple SD Gothic Neo\", \"Malgun Gothic\", sans-serif",
+    "titleStyle": "normal",
+    "headingFont": "system-ui, -apple-system, \"system-ui\", \"Apple SD Gothic Neo\", \"Malgun Gothic\", sans-serif",
+    "brand": "\"Playfair Display\", Georgia, serif"
+  },
+  {
+    "sampleFaces": 0
+  },
+  {
+    "resaveSameProject": true,
+    "restoredCount": 21,
+    "restoredTitleAndStyle": true
+  },
+  {
+    "thumbnails": 27
+  },
+  {
+    "rasterCases": 162
+  },
+  {
+    "publicPortraitDetection": {
+      "count": 1,
+      "boxes": [
+        {
+          "x": 0.34512195121951217,
+          "y": 0.1123046875,
+          "w": 0.28536585365853656,
+          "h": 0.228515625
+        }
+      ],
+      "crop": {
+        "whole": false,
+        "x": 0,
+        "y": 0.009472656250000003,
+        "w": 1,
+        "h": 0.5338541666666666
+      }
+    }
+  },
+  {
+    "mobileImport200": {
+      "milliseconds": 6611,
+      "count": 200,
+      "output": "4800,3200",
+      "tiles": 200
+    }
+  },
+  {
+    "faceFailureStillExports": {
+      "width": 4800,
+      "height": 3200,
+      "type": "image/jpeg"
+    }
+  },
+  {
+    "editorWidth": 320,
+    "overflow": false,
+    "saveVisible": true
+  },
+  {
+    "editorWidth": 390,
+    "overflow": false,
+    "saveVisible": true
+  },
+  {
+    "editorWidth": 768,
+    "overflow": false,
+    "saveVisible": true
+  },
+  {
+    "editorWidth": 1440,
+    "overflow": false,
+    "saveVisible": true
+  },
+  {
+    "noPageErrors": true,
+    "noPhotoUploads": true
+  }
+]

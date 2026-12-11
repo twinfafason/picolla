@@ -1,0 +1,42 @@
+[
+  {
+    "import200": {
+      "milliseconds": 6951,
+      "count": 200,
+      "tiles": 200,
+      "output": "6000,4000"
+    }
+  },
+  {
+    "faceStatus": {
+      "checked": 200,
+      "status": "얼굴 위치 확인 완료 · 단체사진과 대표로 고른 사진을 우선합니다.",
+      "faces": 10
+    }
+  },
+  {
+    "reloadAndReopen": true
+  },
+  {
+    "optionalReviewAndRestore": true
+  },
+  {
+    "import500": {
+      "milliseconds": 15320,
+      "count": 500,
+      "unchanged": true,
+      "notice": "한 작품에는 최대 500장까지 담을 수 있어요. 501장을 선택했습니다. 500장 이내로 다시 골라 주세요. 기존 작업은 그대로입니다.",
+      "tiles": 500
+    }
+  },
+  {
+    "faceAnalysisResumesAfterRejectedImport": 500
+  },
+  {
+    "jpegBytes": 10929459
+  },
+  {
+    "noPageErrors": true,
+    "noPhotoUploads": true
+  }
+]

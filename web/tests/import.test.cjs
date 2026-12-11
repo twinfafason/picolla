@@ -7,9 +7,9 @@ const vm = require('node:vm')
 // Exercise the shipped import/export functions with controllable file latency.
 // Native iCloud download/UI is outside this VM; browser/device checks remain separate.
 const source = fs.readFileSync(path.join(__dirname, '../dist/app.js'), 'utf8')
-const block = source.slice(source.indexOf('const fileReadTimeout ='), source.indexOf('const tileGroups ='))
+const block = source.slice(source.indexOf('const MAX_PHOTOS ='), source.indexOf('const tileGroups ='))
 
-function harness({mobile = false, failEncoding = false} = {}) {
+function harness({mobile = false, failEncoding = false, offscreen = false} = {}) {
   const nodes = new Map()
   const blobs = new Map()
   const revoked = new Set()
@@ -56,7 +56,13 @@ function harness({mobile = false, failEncoding = false} = {}) {
       this.naturalHeight=this.height=item.height || 900
     }
   }
+  const bitmaps=[]
+  class Offscreen extends Canvas {
+    async convertToBlob({type}) { if(failEncoding)throw Error('encoding failed'); return new Blob(['encoded'],{type}) }
+    transferToImageBitmap(){const bitmap={width:this.width,height:this.height,closed:false,close(){this.closed=true}};bitmaps.push(bitmap);return bitmap}
+  }
   const context=vm.createContext({
+    ...(offscreen?{OffscreenCanvas:Offscreen}:{}),
     console, DOMException, AbortController, Promise, Set, Map, Date, Math, Number, Array, Boolean, File, Blob, Image,
     setTimeout(callback,ms,...args){const t=setTimeout(callback,ms,...args);if(ms>10000)t.unref();return t},clearTimeout,setInterval,clearInterval,
     requestAnimationFrame: callback=>setTimeout(callback,0),
@@ -75,7 +81,7 @@ function harness({mobile = false, failEncoding = false} = {}) {
     fetch:async()=>{fetchCalls++;return {ok:true,blob:async()=>new Blob(['sample'],{type:'image/jpeg'})}}
   })
   vm.runInContext(block,context)
-  return {context,element,nodes,blobs,revoked,appended,rendered,eval:code=>vm.runInContext(code,context),get fetchCalls(){return fetchCalls},get shareCalls(){return shareCalls}}
+  return {context,element,nodes,blobs,revoked,appended,rendered,bitmaps,eval:code=>vm.runInContext(code,context),get fetchCalls(){return fetchCalls},get shareCalls(){return shareCalls}}
 }
 const file = (name, extras={}) => Object.assign(new File(['original'],name,{type:'image/jpeg',lastModified:1}),{width:2400,height:1600,webkitRelativePath:'',...extras})
 const tick = ms=>new Promise(resolve=>setTimeout(resolve,ms))
@@ -91,7 +97,7 @@ test('regular import replaces; append is explicit and deduplicates', async()=>{
   assert.deepEqual(h.context.photos.map(p=>p.file.name),['2025-a.jpg','2025-b.jpg'])
   assert.equal(h.context.loading,false)
   assert.equal(h.context.view,'editor')
-  assert.ok(h.context.photos.every(p=>p.whole))
+  assert.ok(h.context.photos.every(p=>!p.whole))
 })
 
 test('failed replacement and encoder failure preserve previous project', async()=>{
@@ -241,6 +247,7 @@ test('large export tile reopens original while small tiles retain previews; proj
   const h=harness({mobile:true})
   await h.context.addPhotos(Array.from({length:78},(_,i)=>file(`photo-${i}.jpg`)))
   const lead=h.context.photos[0], small=h.context.photos[1]
+  lead.whole=true
   const originalImage=lead.img, originalURL=lead.url
   const smallImage=small.img
   h.context.previewTiles=[{photo:lead,w:800,h:800},{photo:small,w:40,h:40}]
@@ -302,4 +309,44 @@ test('rendering failure restores live preview references and interaction after t
   assert.equal(h.element('.desk').inert,false)
   assert.equal(h.element('library').inert,false)
   assert.equal(h.element('format').disabled,false)
+})
+
+test('501-photo replacement is refused before decoding and preserves the existing project',async()=>{
+  const h=harness()
+  await h.context.addPhotos([file('keep.jpg')])
+  const original=h.context.photos[0],before=h.blobs.size
+  await h.context.addPhotos(Array.from({length:501},(_,i)=>file(`new-${i}.jpg`)))
+  assert.equal(h.context.photos.length,1)
+  assert.equal(h.context.photos[0],original)
+  assert.equal(h.blobs.size,before)
+  assert.match(h.element('import-result').textContent,/최대 500장/)
+  assert.equal(h.context.loading,false)
+})
+
+test('500 is allowed; overflow append is atomic and a repeated file does not consume capacity',async()=>{
+  const h=harness({mobile:true})
+  const files=Array.from({length:500},(_,i)=>file(`photo-${i}.jpg`))
+  await h.context.addPhotos(files)
+  assert.equal(h.context.photos.length,500)
+  const before=h.context.photos.slice()
+  await h.context.addPhotos([file('extra.jpg')],[],false,{mode:'append'})
+  assert.deepEqual(h.context.photos,before)
+  assert.match(h.element('import-result').textContent,/0장까지/)
+  await h.context.addPhotos([files[0]],[],false,{mode:'append'})
+  assert.deepEqual(h.context.photos,before)
+  assert.match(h.element('import-result').textContent,/이미 들어 있어/)
+})
+
+
+test('accelerated previews release bitmap memory on replacement and reset', async()=>{
+  const h=harness({offscreen:true})
+  await h.context.addPhotos([file('first.jpg')])
+  const first=h.context.photos[0].img
+  assert.equal(first.closed,false)
+  assert.equal(h.context.photos[0].previewBlob.type,'image/jpeg')
+  await h.context.addPhotos([file('second.jpg')])
+  assert.equal(first.closed,true)
+  assert.equal(h.context.photos[0].img.closed,false)
+  h.context.clearProject()
+  assert.ok(h.bitmaps.every(bitmap=>bitmap.closed))
 })
