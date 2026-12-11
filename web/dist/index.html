@@ -12,42 +12,40 @@
 <link rel="icon" href="/favicon.ico" sizes="16x16 32x32">
 <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png?v=2">
 <link rel="manifest" href="/manifest.json?v=2">
-<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,400;0,500;0,600;1,400&family=Noto+Serif+KR:wght@300;400;600&display=swap">
-<link rel="stylesheet" href="style.css?v=35">
-<script src="photo-engine.js?v=1" defer></script>
-<script src="app.js?v=31" defer></script>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,300;0,400;0,500;0,600;1,300;1,400&family=Noto+Serif+KR:wght@200;300;400;500;600&display=swap">
+<link rel="stylesheet" href="style.css?v=36">
+<script src="photo-engine.js?v=2" defer></script>
+<script src="app.js?v=32" defer></script>
 <script src="workspace.js?v=2" defer></script>
 <script src="showcase.js?v=4" defer></script>
-<script src="hero.js?v=5" defer></script></head>
+<script src="hero.js?v=6" defer></script></head>
 <body data-view="welcome">
 <header class="mast"><button id="home" class="brand" aria-label="PICOLLA 홈으로">PICOLLA</button>
 <nav aria-label="작업 메뉴"><button id="open-projects" class="mast-new">내 작품</button><button id="new-project" class="mast-new" hidden>새로 시작</button><button id="open-folder" class="mast-open">사진 열기</button></nav></header>
 <main id="stage">
 <section id="welcome">
 
-<!-- Pickle first screen, reproduced from the mockup (IMG_9348.png): giant serif
-     PICOLLA, curved polaroid carousel on a glossy ribbon, "Curated in Seconds."
-     and "Launch Studio". The old Korean hero copy is gone; the sections below
-     (uses, layouts, gallery, FAQ) are untouched. Functional buttons keep their
-     original ids: #start-photos (Launch Studio), #demo (kept hidden; the Studio
-     nav link triggers it), #browse (kept hidden; Collections links to #gallery),
-     #resume (kept hidden). Sign In is omitted: there is no account system. -->
-<section class="pickle-hero" lang="en" aria-label="PICOLLA">
+<!-- 첫 화면: 금빛 세리프 PICOLLA 워드마크, 곡선 리본에 걸린 폴라로이드 여섯 장,
+     한국어 제목과 '사진 열기' 단추. 기능 단추는 원래 id를 그대로 쓴다:
+     #start-photos(사진 열기), #demo(예시로 먼저 해보기), #browse·#resume(숨김).
+     로그인 화면은 없다. -->
+<section class="pickle-hero" aria-label="PICOLLA 첫 화면">
 <nav class="pickle-nav" aria-label="PICOLLA">
 <button class="pickle-brand" id="pickle-home" type="button">PICOLLA</button>
 <div class="pickle-links">
-<button class="pickle-link pickle-link--active" id="nav-studio" type="button">Studio</button>
-<a class="pickle-link" href="#gallery">Collections</a>
-<a class="pickle-link" href="#uses">Inspiration</a>
-<a class="pickle-link" href="#faq-title">Pricing</a>
+<a class="pickle-link" href="#uses">콜라주 예시</a>
+<a class="pickle-link" href="#layouts">구도 스물일곱</a>
+<a class="pickle-link" href="#gallery">자랑 갤러리</a>
+<a class="pickle-link" href="#faq-title">자주 묻는 질문</a>
 </div>
 <div class="pickle-right">
 <button class="pickle-menu" id="hero-menu" type="button" aria-label="내 작품 메뉴 열기"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
 </div>
 </nav>
-<div class="pickle-word" aria-hidden="true">PICOLLA</div>
-<div class="ribbon" aria-label="이탈리아 여행 사진">
+<svg class="pickle-word" viewBox="0 0 1000 250" role="presentation" aria-hidden="true" focusable="false"><defs><linearGradient id="wordGold" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#F3E0B7"/><stop offset=".56" stop-color="#CFAE74"/><stop offset="1" stop-color="#8B6B40"/></linearGradient></defs><text x="500" y="196" text-anchor="middle" textLength="980" lengthAdjust="spacingAndGlyphs" font-size="208" font-weight="300" letter-spacing="6">PICOLLA</text></svg>
+<div class="ribbon" aria-label="이탈리아 여행 사진 여섯 장을 폴라로이드처럼 늘어놓은 모습">
 <svg class="ribbon-band" aria-hidden="true"><defs><linearGradient id="bandLight" x1="0" y1="0" x2="100%" y2="0"><stop offset="0" stop-color="#FFB877" stop-opacity=".0"/><stop offset=".5" stop-color="#FFD9A8" stop-opacity=".9"/><stop offset="1" stop-color="#FFB877" stop-opacity=".2"/></linearGradient></defs><path class="band-glow"/><path class="band-face"/><path class="band-face2"/><path class="band-sheen"/><path class="band-edge"/><path class="band-under"/></svg>
 <svg class="ribbon-lip" aria-hidden="true"><path class="band-lip"/></svg>
 <figure class="shot-slot shot-slot--glass"><img src="photos/sea.jpg" alt="아말피 해안의 배" loading="eager" width="900" height="675"><figcaption>AMALFI, ITALY</figcaption></figure>
@@ -57,17 +55,21 @@
 <figure class="shot-slot shot-slot--glass"><img src="photos/market.jpg" alt="이탈리아 시장" loading="eager" width="900" height="675"><figcaption>AMALFI, ITALY</figcaption></figure>
 <figure class="shot-slot shot-slot--glass"><img src="photos/coast-terrace.jpg" alt="포지타노 해안 테라스" loading="eager" width="900" height="675"><figcaption>POSITANO, ITALY</figcaption></figure>
 </div>
-<div class="pickle-seal" aria-hidden="true"><svg viewBox="0 0 120 120"><defs><path id="seal-circle" d="M60,60 m-46,0 a46,46 0 1,1 92,0 a46,46 0 1,1 -92,0"/></defs><text><textPath href="#seal-circle">PICOLLA · CURATED IN SECONDS · </textPath></text><text x="60" y="76" class="seal-p">P</text></svg></div>
+<div class="pickle-seal" aria-hidden="true"><svg viewBox="0 0 120 120"><defs><path id="seal-circle" d="M60,60 m-46,0 a46,46 0 1,1 92,0 a46,46 0 1,1 -92,0"/></defs><text><textPath href="#seal-circle">PICOLLA · 사진을 모아 한 장으로 · </textPath></text><text x="60" y="76" class="seal-p">P</text></svg></div>
 <div class="pickle-cta">
-<h1>Curated<br><em>in Seconds.</em></h1>
-<button class="pickle-launch" id="start-photos" type="button">Launch Studio <span aria-hidden="true">→</span></button>
-<button class="text-button" id="demo" hidden>예시로 해보기</button>
+<p class="pickle-kicker">사진 콜라주 스튜디오</p>
+<h1>사진을 모아,<br><em>한 장으로.</em></h1>
+<p class="pickle-lede">수백 장의 순간이 한 장의 화보가 됩니다.<br>스물일곱 가지 구도, 사진은 이 기기 안에서만.</p>
+<div class="pickle-actions">
+<button class="pickle-launch" id="start-photos" type="button">사진 열기 <span aria-hidden="true">→</span></button>
+<button class="pickle-demo" id="demo" type="button">예시로 먼저 해보기</button>
 <button class="text-button" id="resume" hidden>작업으로 돌아가기</button>
 <button class="text-button" id="browse" hidden>작품 둘러보기</button>
 </div>
+</div>
 <div class="pickle-foot">
-<p class="pickle-trust"><span class="pickle-avatars" aria-hidden="true"><i>A</i><i>L</i><i>M</i></span>Trusted by Creators Worldwide<span class="pickle-rating">4.9 <b aria-label="별점 5점 만점에 4.9점">★★★★★</b></span></p>
-<a class="pickle-scroll" href="#uses">— Scroll to Discover <span class="pickle-scroll-dot" aria-hidden="true">↓</span></a>
+<p class="pickle-trust">원본 사진은 기기에서만 처리합니다 · 한 작품 500장까지 · 무료</p>
+<a class="pickle-scroll" href="#uses">아래로 살펴보기 <span class="pickle-scroll-dot" aria-hidden="true">↓</span></a>
 </div>
 </section>
 
@@ -128,7 +130,7 @@
 </article>
 </section>
 
-<section class="layouts" aria-labelledby="layouts-title">
+<section class="layouts" id="layouts" aria-labelledby="layouts-title">
 <header data-reveal>
 <h2 id="layouts-title">구도 스물일곱 가지</h2>
 <p>사진 수와 분위기에 맞춰 고르세요.</p>
@@ -181,7 +183,7 @@
 <button class="outline" id="share-open">내 완성작 소개하기 <span aria-hidden="true">→</span></button>
 </section>
 
-<section class="maker" aria-labelledby="maker-title">
+<section class="maker" id="maker" aria-labelledby="maker-title">
 <div class="maker-inner" data-reveal>
 <p class="eyebrow">후기와 응원</p>
 <h2 id="maker-title" class="sr-only">후기와 응원</h2>
@@ -276,7 +278,7 @@
 <section class="titles"><h2>제목</h2><select id="title-style" aria-label="제목 표현"><option value="quiet">작고 단정하게</option><option value="none">사진만 담기</option><option value="poster">제목 강조</option></select><input id="title" aria-label="제목" maxlength="80" placeholder="앨범 제목"><input id="subtitle" aria-label="작은 글" maxlength="100" placeholder="날짜 또는 장소">
 <label>제목 위치<select id="title-placement" aria-label="제목 위치"><option value="bottom">아래</option><option value="top">위</option><option value="center">가운데 (이미지 위)</option></select></label></section>
 <section><label for="gap" class="split">간격 <output id="gap-value">4</output></label><input id="gap" type="range" min="0" max="40" value="4"></section>
-<section><h2><label for="backdrop">작품 배경</label></h2><select id="backdrop"><option id="backdrop-theme" value="theme" disabled hidden>구도 전용 배경</option><option value="color">단색</option><option value="studio-warm">웜 스튜디오</option><option value="studio-blue">블루 스튜디오</option><option value="transparent">투명</option></select><p id="backdrop-note" class="setting-note" hidden></p><div class="swatches" id="swatches"><label class="custom" id="custom-swatch" title="직접 고르기"><span class="dot" id="custom-dot"></span><span class="plus" aria-hidden="true">+</span><input id="color" type="color" value="#f3eee1" aria-label="사용자 지정 배경색"></label></div></section>
+<section><h2><label for="backdrop">작품 배경</label></h2><select id="backdrop"><option id="backdrop-theme" value="theme" disabled hidden>구도 전용 배경</option><option value="color">단색</option><optgroup label="스튜디오 배경"><option value="studio-espresso">웜 에스프레소</option><option value="studio-burgundy">다크 버건디</option><option value="studio-midnight">미드나잇 블루</option><option value="studio-emerald">다크 에메랄드</option><option value="studio-gold">앤티크 골드</option></optgroup><option value="transparent">투명</option></select><p id="backdrop-note" class="setting-note" hidden></p><div class="swatches" id="swatches"><label class="custom" id="custom-swatch" title="직접 고르기"><span class="dot" id="custom-dot"></span><span class="plus" aria-hidden="true">+</span><input id="color" type="color" value="#f3eee1" aria-label="사용자 지정 배경색"></label></div><p class="setting-note" id="backdrop-current"></p></section>
 <section><h2>분위기</h2><div class="choices moods" id="filter-tiles"></div>
 <select id="filter" hidden><option value="none">원본</option><option value="sepia(.32) saturate(.82)">세피아</option><option value="grayscale(1)">흑백</option><option value="contrast(1.16) saturate(.75)">영화</option></select></section>
 <section><h2>사진 배치</h2><select id="arrangement" aria-label="사진 순서"><option value="color">색감이 어울리게</option><option value="input">불러온 순서대로</option></select><label class="option-line"><input id="feature-lead" type="checkbox" checked> 대표 사진을 조금 크게</label></section>

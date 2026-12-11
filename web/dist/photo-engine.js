@@ -149,7 +149,11 @@
   }
 
   // Crop positions are normalized to the *source* so preview and export agree.
-  // A detected group that cannot fit the crop falls back to containing the photo.
+  // Every cell is filled edge to edge: a photo is only drawn whole when the user
+  // asked for it ("사진 전체 담기"), never automatically, because an automatic
+  // letterbox leaves a band of background inside the collage. A detected group
+  // narrows the crop window when it fits; when it cannot, the photo is still
+  // cropped to cover the cell instead of shrinking away from its edges.
   function crop(photo,width,height) {
     const r=ratio(photo), target=width/height
     if(photo.whole) return {whole:true}
@@ -162,10 +166,11 @@
       const right=clamp(Math.max(...faces.map(f=>f.x+f.w*1.18)),0,1)
       const top=clamp(Math.min(...faces.map(f=>f.y-f.h*.45)),0,1)
       const bottom=clamp(Math.max(...faces.map(f=>f.y+f.h*1.3)),0,1)
-      if(right-left>sw || bottom-top>sh) return {whole:true}
-      x=clamp(x,Math.max(0,right-sw),Math.min(left,1-sw))
-      y=clamp(y,Math.max(0,bottom-sh),Math.min(top,1-sh))
-    } else if(!photo.manualCrop && (sw<.72 || sh<.72)) return {whole:true}
+      if(right-left<=sw && bottom-top<=sh) {
+        x=clamp(x,Math.max(0,right-sw),Math.min(left,1-sw))
+        y=clamp(y,Math.max(0,bottom-sh),Math.min(top,1-sh))
+      }
+    }
     return {whole:false,x,y,w:sw,h:sh}
   }
   const api={book,featured,analyze,suggestions,arrange,crop,leadScore}

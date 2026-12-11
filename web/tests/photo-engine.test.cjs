@@ -33,15 +33,17 @@ test('original aspect ratio makes preview and high-resolution export geometry id
   assert.deepEqual(engine.book(items,1200,800).map(({photo,...t})=>t),before)
 })
 
-test('crop keeps all detected faces, including both ends of a group',()=>{
+test('crop keeps a detected group inside the cell when it fits, and fills the cell when it cannot',()=>{
   const group=photo('group',1.5,{faces:[{x:.01,y:.2,w:.12,h:.2},{x:.86,y:.22,w:.12,h:.2}]})
-  assert.equal(engine.crop(group,600,900).whole,true)
+  assert.equal(engine.crop(group,600,900).whole,false)
   const person=photo('person',1.5,{faces:[{x:.74,y:.18,w:.12,h:.2}]})
   const crop=engine.crop(person,900,900)
   assert.equal(crop.whole,false)
   assert.ok(crop.x<=.74&&crop.x+crop.w>=.86&&crop.y<=.18&&crop.y+crop.h>=.38)
   assert.equal(engine.crop({...person,whole:true},900,900).whole,true)
-  assert.equal(engine.crop(photo('unknown',4),800,800).whole,true)
+  // 사진을 통째로 넣어 여백을 만드는 것은 사용자가 '사진 전체 담기'를 골랐을 때뿐이다.
+  assert.equal(engine.crop(photo('wide',4),800,800).whole,false)
+  assert.equal(engine.crop(photo('tall',.25),800,800).whole,false)
 })
 
 function pixels(kind) {

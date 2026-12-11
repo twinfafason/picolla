@@ -126,18 +126,15 @@
   } else {
     addEventListener('resize', schedule, { passive: true })
   }
-})()
+})();
 
 /* Pickle hero nav wiring — every control reuses an existing real action:
-   brand -> the existing home button; Studio -> the hidden demo button
-   (loads the 20 example photos into the editor); menu circle -> the existing
-   "내 작품" projects button in the masthead. No fake sign-in is added. */
+   brand -> the existing home button; menu circle -> the existing "내 작품"
+   projects button in the masthead. No fake sign-in is added. */
 (() => {
   const click = id => { const el = document.getElementById(id); if (el) el.click() }
   const brand = document.getElementById('pickle-home')
   if (brand) brand.addEventListener('click', () => click('home'))
-  const studio = document.getElementById('nav-studio')
-  if (studio) studio.addEventListener('click', () => click('demo'))
   const menu = document.getElementById('hero-menu')
   if (menu) menu.addEventListener('click', () => click('open-projects'))
 })()

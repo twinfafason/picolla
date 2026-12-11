@@ -1,4 +1,5 @@
-/* Regression checks for the photo-loss and sliver bugs reported on 2026-12-10.
+/* Regression checks for the photo-loss, sliver and empty-band bugs reported on
+   2026-12-10 and 2026-12-11.
    Run: node web/tests/layout-geometry.test.cjs
    The canvas mock checks geometry only. Actual font/shape rasterization and
    visual quality must also be reviewed in the browser. */
@@ -19,42 +20,76 @@ function context() {
 }
 const values={filter:'none',color:'#29292c',shape:'circle',letter:'PICOLLA',gap:'8',size:'1800,1200',format:'png','title-placement':'bottom',title:'',subtitle:''}
 const elements = Object.fromEntries(Object.entries(values).map(([id,value])=>[id,{value,checked:false}]))
+elements['feature-lead']={value:'on',checked:true}
 elements.layout={value:'grid',options:modes.map(value=>({value,label:value,parentElement:{label:'test'}}))}
 elements.preview={getContext:context}
 const sandbox={PhotoEngine:require('../dist/photo-engine.js'),console,Date,Math,Map,Set,Uint8ClampedArray,Path2D:function(){return context()},
   document:{getElementById:id=>elements[id]||{},createElement:()=>({getContext:context})}}
 vm.createContext(sandbox)
-vm.runInContext(source+'\nthis.api={grid,justified,layout,specialLayouts,photoDateValue,drawAdaptiveFilm};',sandbox)
+vm.runInContext(source+'\nthis.api={grid,justified,layout,specialLayouts,photoDateValue,drawAdaptiveFilm,heroGrid,uniformGrid,memoryWall};',sandbox)
 const api=sandbox.api
 const counts=[1,2,5,20,78,169,197,200,500]
 const sizes=[[900,600],[600,900],[600,600],[1080,1920]]
+const area=tiles=>tiles.reduce((sum,tile)=>sum+tile.w*tile.h,0)
+const overlaps=(a,b)=>{
+  const w=Math.min(a.x+a.w,b.x+b.w)-Math.max(a.x,b.x)
+  const h=Math.min(a.y+a.h,b.y+b.h)-Math.max(a.y,b.y)
+  return w>1e-6&&h>1e-6
+}
 let checked=0
-for(const count of counts)for(const [w,h]of sizes){
-  const photos=Array.from({length:count},(_,i)=>({id:i,whole:true,img:{width:[1500,750,1000,2400][i%4],height:[1000,1200,1000,1000][i%4]},file:{lastModified:Date.UTC(2025,Math.floor(i/8)%12,1)},exifDate:null}))
-  for(const mode of modes){
-    const tiles=api.specialLayouts[mode]?api.specialLayouts[mode](context(),w,h,photos,{title:'',subtitle:'',gap:8*Math.min(w,h)/1080,titlePlacement:'bottom'}):api.layout(photos,w,h,mode)
-    const label=`${mode}: ${count} photos, ${w}×${h}`
-    assert.equal(tiles.length,count,`${label}: photo lost`)
-    assert.equal(new Set(tiles.map(t=>t.photo.id)).size,count,`${label}: duplicate/missing photo`)
-    for(const t of tiles){
-      assert([t.x,t.y,t.w,t.h].every(Number.isFinite),`${label}: non-finite coordinate`)
-      assert(t.w>0&&t.h>0,`${label}: empty photo area`)
-      const angle=t.angle||0,cx=t.x+t.w/2,cy=t.y+t.h/2
-      const bw=Math.abs(t.w*Math.cos(angle))+Math.abs(t.h*Math.sin(angle))
-      const bh=Math.abs(t.w*Math.sin(angle))+Math.abs(t.h*Math.cos(angle))
-      assert(cx-bw/2>=-0.01&&cy-bh/2>=-0.01&&cx+bw/2<=w+.01&&cy+bh/2<=h+.01,`${label}: photo extends outside export`)
-      if(['rows','columns'].includes(mode))assert(Math.abs(t.w/t.h-t.photo.img.width/t.photo.img.height)<1e-7,`${label}: source aspect ratio changed`)
+for(const lead of [true,false]){
+  elements['feature-lead'].checked=lead
+  for(const count of counts)for(const [w,h]of sizes){
+    const photos=Array.from({length:count},(_,i)=>({id:i,img:{width:[1500,750,1000,2400][i%4],height:[1000,1200,1000,1000][i%4]},file:{lastModified:Date.UTC(2025,Math.floor(i/8)%12,1)},exifDate:null}))
+    for(const mode of modes){
+      const tiles=api.specialLayouts[mode]?api.specialLayouts[mode](context(),w,h,photos,{title:'',subtitle:'',gap:8*Math.min(w,h)/1080,titlePlacement:'bottom'}):api.layout(photos,w,h,mode)
+      const label=`${mode}: ${count} photos, ${w}×${h}${lead?' (lead hero)':''}`
+      assert.equal(tiles.length,count,`${label}: photo lost`)
+      assert.equal(new Set(tiles.map(t=>t.photo.id)).size,count,`${label}: duplicate/missing photo`)
+      let minX=Infinity,minY=Infinity,maxX=0,maxY=0
+      for(const t of tiles){
+        assert([t.x,t.y,t.w,t.h].every(Number.isFinite),`${label}: non-finite coordinate`)
+        assert(t.w>0&&t.h>0,`${label}: empty photo area`)
+        const angle=t.angle||0,cx=t.x+t.w/2,cy=t.y+t.h/2
+        const bw=Math.abs(t.w*Math.cos(angle))+Math.abs(t.h*Math.sin(angle))
+        const bh=Math.abs(t.w*Math.sin(angle))+Math.abs(t.h*Math.cos(angle))
+        assert(cx-bw/2>=-0.01&&cy-bh/2>=-0.01&&cx+bw/2<=w+.01&&cy+bh/2<=h+.01,`${label}: photo extends outside export`)
+        minX=Math.min(minX,t.x);minY=Math.min(minY,t.y);maxX=Math.max(maxX,t.x+t.w);maxY=Math.max(maxY,t.y+t.h)
+      }
+      // 그리드·행 맞춤·열 맞춤은 캔버스를 빈 띠 없이 꽉 채워야 한다.
+      if(['grid','rows','columns'].includes(mode)){
+        assert(Math.abs(area(tiles)/(w*h)-1)<1e-6,`${label}: canvas not filled (${(area(tiles)/(w*h)).toFixed(3)})`)
+        assert(minX<=.01&&minY<=.01&&maxX>=w-.01&&maxY>=h-.01,`${label}: band left at the edge`)
+        for(let i=0;i<tiles.length;i+=Math.max(1,Math.floor(tiles.length/40)))for(let j=i+1;j<tiles.length;j+=Math.max(1,Math.floor(tiles.length/40)))
+          assert(!overlaps(tiles[i],tiles[j]),`${label}: overlapping photos`)
+      }
+      // 셀 안에서 잘라 담으므로 비율 편차는 있지만, 원본을 세 배 이상 비틀어 담지는 않는다.
+      if(['grid','rows','columns'].includes(mode))
+        for(const t of tiles)assert(Math.abs(Math.log((t.w/t.h)/(t.photo.img.width/t.photo.img.height)))<1.4,`${label}: extreme crop`)
+      if(['filmstrip','contactsheet','frontpage','frame-gallery','frame-gold','frame-walnut','timeline'].includes(mode)&&count>=78){
+        assert(Math.min(...tiles.map(t=>Math.min(t.w,t.h)))>Math.min(w,h)*.008,`${label}: microscopic sliver`)
+      }
+      checked++
     }
-    if(['filmstrip','contactsheet','frontpage','frame-gallery','frame-gold','frame-walnut','timeline'].includes(mode)&&count>=78){
-      assert(Math.min(...tiles.map(t=>Math.min(t.w,t.h)))>Math.min(w,h)*.008,`${label}: microscopic sliver`)
-    }
-    checked++
+    const rows=api.grid(photos,0,0,w,h)
+    const rowCounts=new Map()
+    rows.forEach(t=>rowCounts.set(t.y,(rowCounts.get(t.y)||0)+1))
+    assert(Math.max(...rowCounts.values())-Math.min(...rowCounts.values())<=1,'orphan last row')
   }
-  const rows=api.grid(photos,0,0,w,h)
-  const rowCounts=new Map()
-  rows.forEach(t=>rowCounts.set(t.y,(rowCounts.get(t.y)||0)+1))
-  assert(Math.max(...rowCounts.values())-Math.min(...rowCounts.values())<=1,'orphan last row')
+}
+// 대표 사진 크게: 정확히 2×2 셀을 차지하고, 남는 셀은 정수 배율(2×1)로 흡수한다.
+for(const count of [5,6,12,20,37,100,101,200,499,500])for(const [w,h]of [[1200,800],[800,1200],[900,900]]){
+  const photos=Array.from({length:count},(_,i)=>({id:i,img:{width:[1400,933,934][i%3],height:[933,1400,1400][i%3]}}))
+  const tiles=api.heroGrid(photos,w,h)
+  assert.equal(tiles.length,count,`heroGrid ${count}: photo lost`)
+  assert(Math.abs(area(tiles)/(w*h)-1)<1e-6,`heroGrid ${count}: canvas not filled`)
+  const hero=tiles.find(t=>t.photo.id===0)
+  const others=tiles.filter(t=>t!==hero)
+  const cellW=Math.min(...others.map(t=>t.w)), cellH=Math.min(...others.map(t=>t.h))
+  assert(Math.abs(hero.w/cellW-2)<.02&&Math.abs(hero.h/cellH-2)<.02,`heroGrid ${count}: hero is not an exact 2×2 cell (${hero.w}×${hero.h} vs ${cellW}×${cellH})`)
+  assert(Math.abs(hero.x)<.01&&Math.abs(hero.y)<.01,`heroGrid ${count}: hero is not at the corner`)
+  for(let i=0;i<tiles.length;i++)for(let j=i+1;j<tiles.length;j++)assert(!overlaps(tiles[i],tiles[j]),`heroGrid ${count}: overlap`)
 }
 assert.equal(api.photoDateValue({exifDate:'invalid',file:{lastModified:Date.UTC(2025,1,1)}}).source,'파일 날짜')
 assert.equal(api.photoDateValue({file:{lastModified:0}}),null)
-console.log(`PASS: ${checked} layout/count/size cases; all photos retained, finite positive geometry, export bounds, basic aspect ratios, no dense slivers, balanced final rows.`)
+console.log(`PASS: ${checked} layout/count/size cases; all photos retained, finite positive geometry, export bounds, grid/rows/columns fill the canvas with no bands or overlaps, hero grid is an exact 2×2 cell, no dense slivers, balanced final rows.`)

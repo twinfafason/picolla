@@ -172,13 +172,71 @@ function mosaicWeight(index, count = 1) {
   return 1 + (raw - 1) * spread
 }
 
-function memoryWall(items, w, h) {
-  return element('feature-lead')?.checked ? PhotoEngine.featured(items,w,h) : PhotoEngine.book(items,w,h)
+// 그리드: 같은 크기의 셀을 빈틈없이 채우는 정갈한 격자. 줄마다 사진 수를
+// 고르게 나누고(base/base+1) 셀 폭을 그 줄에 맞춰 늘리므로 마지막 줄이
+// 비거나 캔버스 밖으로 넘치지 않는다. 20장이든 500장이든 여백 없이 꽉 찬다.
+function uniformGrid(items, w, h) {
+  const n = items.length
+  if (!n || w <= 0 || h <= 0) return []
+  let best = null
+  const ideal = Math.sqrt(n * w / h)
+  for (let columns = Math.max(1, Math.round(ideal) - 1); columns <= Math.max(1, Math.round(ideal) + 1); columns++) {
+    const rows = Math.ceil(n / columns)
+    const waste = (rows * columns - n) / n
+    const cellAspect = (w / columns) / (h / rows)
+    const score = Math.abs(Math.log(cellAspect)) + waste * .5
+    if (!best || score < best.score) best = {columns, rows, score}
+  }
+  const cells = grid(items, 0, 0, w, h, best.columns, 0)
+  return cells.map(tile => ({...tile}))
 }
 
-// Partition photos by their original aspect ratios, then scale the complete
-// set of justified rows uniformly to fit the canvas. Balanced row counts
-// avoid a tiny or oversized final row without stretching individual photos.
+// '대표 사진을 조금 크게': 대표 사진이 정확히 2×2 셀(정수 배율)을 차지하고
+// 나머지 사진이 1×1 셀을 채운다. 셀 수를 (장수+3)에 가장 가깝게 잡는 열 수를
+// 골라 남는 칸을 최소로 줄이고, 그래도 남는 칸은 마지막 줄 사진을 조금 넓혀
+// 흡수한다. 어떻게 잡아도 빈 칸이나 캔버스 밖으로 나가는 사진이 없다.
+function heroGrid(items, w, h) {
+  const n = items.length
+  if (!n || w <= 0 || h <= 0) return []
+  if (n < 5) return uniformGrid(items, w, h)
+  const cells = n + 3
+  const ideal = Math.sqrt(cells * w / h)
+  let best = null
+  for (let columns = Math.max(2, Math.round(ideal) - 5); columns <= Math.round(ideal) + 5; columns++) {
+    const rows = Math.ceil(cells / columns)
+    if (rows < 3 || columns < 3) continue
+    const surplus = columns * rows - cells
+    const cellAspect = (w / columns) / (h / rows)
+    const score = Math.abs(Math.log(cellAspect)) + surplus / columns * .9
+    if (!best || score < best.score) best = {columns, rows, surplus, score}
+  }
+  if (!best) return uniformGrid(items, w, h)
+  const {columns, rows, surplus} = best
+  const cellW = w / columns, cellH = h / rows
+  const lastRow = columns - surplus                 // 마지막 줄에 놓는 사진 수
+  const tiles = [{photo: items[0], x: 0, y: 0, w: cellW * 2, h: cellH * 2}]
+  let index = 1
+  for (let row = 0; row < rows; row++) {
+    const wide = row === rows - 1
+    const from = row < 2 ? 2 : 0                    // 위 두 줄은 대표 사진이 차지
+    const to = wide ? lastRow : columns
+    const span = wide ? w / Math.max(1, lastRow) : cellW
+    for (let col = from; col < to; col++) {
+      tiles.push({photo: items[index++], x: col * span, y: row * cellH, w: span, h: cellH})
+    }
+  }
+  return index === n && tiles.length === n ? tiles : uniformGrid(items, w, h)
+}
+
+function memoryWall(items, w, h) {
+  return element('feature-lead')?.checked ? heroGrid(items, w, h) : uniformGrid(items, w, h)
+}
+
+// 행 맞춤(rows)·열 맞춤(columns): 사진 비율로 줄을 나누고, 그 줄들을 캔버스
+// 양 끝까지 정확히 늘려 채운다. 예전에는 남는 길이를 가운데로 몰아 가장자리에
+// 흰 띠가 남았다. 지금은 줄마다 폭을 꽉 채우고 줄 높이 전체를 캔버스 높이에
+// 다시 맞추므로 위아래·좌우 여백이 남지 않는다. 사진은 셀 안에서 잘라 담기
+// 때문에 이 조정으로 그림이 찌그러지지 않는다.
 function justified(items, w, h, vertical = false) {
   if (!items.length || w <= 0 || h <= 0) return []
   const along = vertical ? h : w
@@ -188,8 +246,6 @@ function justified(items, w, h, vertical = false) {
   const sum = ratios.reduce((a, b) => a + b, 0)
   const ideal = Math.sqrt(sum * side / along)
   let best = null
-  // Pick balanced rows by ratio sums, including the final row. Unlike the old
-  // implementation, never stretch only one axis to force a fixed-height fill.
   const candidates = new Set([1, Math.min(count, Math.max(1, Math.round(ideal)))])
   for (let rows = Math.max(1, Math.floor(ideal) - 4); rows <= Math.min(count, Math.ceil(ideal) + 4); rows++) candidates.add(rows)
   for (const rows of candidates) {
@@ -212,30 +268,30 @@ function justified(items, w, h, vertical = false) {
           if (candidate < score) { score = candidate; take = n; ratioSum = total }
         }
       }
-      bands.push({start, count: take, height: along / ratioSum})
+      bands.push({start, count: take, sum: ratioSum, extent: along / ratioSum})
       start += take
       remaining -= ratioSum
     }
-    const totalHeight = bands.reduce((v, b) => v + b.height, 0)
-    const scale = Math.min(1, side / totalHeight)
-    const fill = scale * scale * totalHeight / side
-    const mean = totalHeight / rows
-    const variation = bands.reduce((v, b) => v + Math.abs(Math.log(b.height / mean)), 0) / rows
-    const score = fill - variation * .035
-    if (!best || score > best.score) best = {bands, totalHeight, scale, score}
+    const total = bands.reduce((v, b) => v + b.extent, 0)
+    const scale = side / total                       // 항상 캔버스를 꽉 채운다
+    const mean = total / rows
+    const variation = bands.reduce((v, b) => v + Math.abs(Math.log(b.extent / mean)), 0) / rows
+    const score = Math.abs(Math.log(scale)) + variation * .05
+    if (!best || score < best.score) best = {bands, scale, score}
   }
   const result = []
-  let offset = (side - best.totalHeight * best.scale) / 2
+  let offset = 0
   for (const band of best.bands) {
-    const height = band.height * best.scale
-    let position = (along - along * best.scale) / 2
+    const thickness = band.extent * best.scale
+    let position = 0
     for (let i = band.start; i < band.start + band.count; i++) {
-      const length = ratios[i] * height
-      result.push(vertical ? {photo: items[i], x: offset, y: position, w: height, h: length, preserveRatio: true}
-        : {photo: items[i], x: position, y: offset, w: length, h: height, preserveRatio: true})
+      const last = i === band.start + band.count - 1
+      const length = last ? along - position : along * ratios[i] / band.sum
+      result.push(vertical ? {photo: items[i], x: offset, y: position, w: thickness, h: length}
+        : {photo: items[i], x: position, y: offset, w: length, h: thickness})
       position += length
     }
-    offset += height
+    offset += thickness
   }
   return result
 }
@@ -347,67 +403,126 @@ function paintVignette(ctx, w, h, strength = .34) {
   ctx.restore()
 }
 
-/* ── 스튜디오 배경 (가죽 질감 · 조명) ── */
-let leatherTile
-function leatherPattern(ctx) {
-  if (!leatherTile) {
-    const size = 240
-    leatherTile = document.createElement('canvas')
-    leatherTile.width = leatherTile.height = size
-    const lctx = leatherTile.getContext('2d')
-    lctx.fillStyle = '#808080'
-    lctx.fillRect(0, 0, size, size)
-    for (let i = 0; i < 46; i++) {
-      const bx = Math.random() * size
-      const by = Math.random() * size
-      const br = size * (.07 + Math.random() * .12)
-      const shade = 128 + (Math.random() - .5) * 64
-      const blot = lctx.createRadialGradient(bx, by, 0, bx, by, br)
-      blot.addColorStop(0, `rgba(${shade},${shade},${shade},.5)`)
-      blot.addColorStop(1, 'rgba(128,128,128,0)')
-      lctx.fillStyle = blot
-      lctx.beginPath()
-      lctx.arc(bx, by, br, 0, Math.PI * 2)
-      lctx.fill()
-    }
-    const data = lctx.getImageData(0, 0, size, size)
-    for (let i = 0; i < data.data.length; i += 4) {
-      const n = (Math.random() - .5) * 26
-      data.data[i] = Math.max(0, Math.min(255, data.data[i] + n))
-      data.data[i + 1] = Math.max(0, Math.min(255, data.data[i + 1] + n))
-      data.data[i + 2] = Math.max(0, Math.min(255, data.data[i + 2] + n))
-    }
-    lctx.putImageData(data, 0, 0)
-    lctx.strokeStyle = 'rgba(0,0,0,.08)'
-    lctx.lineWidth = 1
-    for (let i = 0; i < 6; i++) {
-      const y0 = Math.random() * size
-      lctx.beginPath()
-      lctx.moveTo(0, y0)
-      lctx.bezierCurveTo(size * .3, y0 + (Math.random() - .5) * 40, size * .7, y0 + (Math.random() - .5) * 40, size, y0 + (Math.random() - .5) * 20)
-      lctx.stroke()
-    }
-  }
-  return ctx.createPattern(leatherTile, 'repeat')
+/* ── 스튜디오 배경 (가죽·벨벳·캔버스 질감 · 스포트라이트) ── */
+// 다섯 가지 스튜디오 배경: 깊은 색 천 위에 중앙 스포트라이트를 비추고, 아주 고운
+// 벨벳 결이나 캔버스 짜임을 겹친다. 캔버스에 그대로 그리므로 저장한 이미지에도
+// 같은 분위기가 담긴다.
+const STUDIO_BACKDROPS = {
+  'studio-espresso': {label: '웜 에스프레소', deep: '#080503', mid: '#2A1A0E', accent: '#6B3F1C', light: '#F6C88C', texture: 'velvet'},
+  'studio-burgundy': {label: '다크 버건디', deep: '#0A0204', mid: '#310910', accent: '#7A1220', light: '#FF9C86', texture: 'velvet'},
+  'studio-midnight': {label: '미드나잇 블루', deep: '#02050C', mid: '#0A1526', accent: '#1C3A63', light: '#9FC8F7', texture: 'canvas'},
+  'studio-emerald': {label: '다크 에메랄드', deep: '#020806', mid: '#08201A', accent: '#124434', light: '#8ADFB8', texture: 'velvet'},
+  'studio-gold': {label: '앤티크 골드', deep: '#0B0702', mid: '#2A1F0C', accent: '#6C5520', light: '#F8E1A8', texture: 'canvas'}
+}
+// 예전 저장본의 studio-warm / studio-blue도 같은 배경으로 이어진다.
+function studioOf(value) {
+  if (STUDIO_BACKDROPS[value]) return value
+  if (value === 'studio-warm') return 'studio-espresso'
+  if (value === 'studio-blue') return 'studio-midnight'
+  return null
+}
+function hexToRgba(hex, alpha) {
+  const clean = String(hex).replace('#', '')
+  const full = clean.length === 3 ? clean.split('').map(c => c + c).join('') : clean
+  const n = parseInt(full, 16)
+  return `rgba(${(n >> 16) & 255},${(n >> 8) & 255},${n & 255},${alpha})`
 }
 
-function paintStudioBackdrop(ctx,w,h,baseColor) {
+const studioTiles = new Map()
+function studioTexture(ctx, kind, unit) {
+  const size = Math.max(128, Math.min(512, Math.round(unit / 7)))
+  const key = kind + size
+  let tile = studioTiles.get(key)
+  if (!tile) {
+    tile = document.createElement('canvas')
+    tile.width = tile.height = size
+    const tctx = tile.getContext('2d')
+    if (kind === 'canvas') {
+      // 캔버스 천: 가로·세로로 엇갈린 실
+      tctx.fillStyle = '#808080'
+      tctx.fillRect(0, 0, size, size)
+      const step = Math.max(2, Math.round(size / 64))
+      for (let i = 0; i < size; i += step) {
+        const light = (i / step) % 2 < 1
+        tctx.fillStyle = light ? 'rgba(255,255,255,.17)' : 'rgba(0,0,0,.15)'
+        tctx.fillRect(0, i, size, Math.max(1, step / 2))
+        tctx.fillStyle = light ? 'rgba(0,0,0,.13)' : 'rgba(255,255,255,.15)'
+        tctx.fillRect(i, 0, Math.max(1, step / 2), size)
+      }
+    } else {
+      // 벨벳: 고운 노이즈와 세로로 흐르는 부드러운 결
+      const data = tctx.createImageData(size, size)
+      for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) {
+        const wave = Math.sin(x / size * Math.PI * 9) * 5 + Math.sin(y / size * Math.PI * 2.5) * 3
+        const v = 128 + (Math.random() - .5) * 30 + wave
+        const k = (y * size + x) * 4
+        data.data[k] = data.data[k + 1] = data.data[k + 2] = Math.max(0, Math.min(255, v))
+        data.data[k + 3] = 255
+      }
+      tctx.putImageData(data, 0, 0)
+      for (let i = 0; i < 6; i++) {
+        const x = Math.random() * size
+        const g = tctx.createLinearGradient(x - size * .06, 0, x + size * .06, 0)
+        g.addColorStop(0, 'rgba(128,128,128,0)')
+        g.addColorStop(.5, `rgba(158,158,158,${.05 + Math.random() * .05})`)
+        g.addColorStop(1, 'rgba(128,128,128,0)')
+        tctx.fillStyle = g
+        tctx.fillRect(x - size * .06, 0, size * .12, size)
+      }
+    }
+    studioTiles.set(key, tile)
+  }
+  return ctx.createPattern(tile, 'repeat')
+}
+
+function paintStudioBackdrop(ctx, w, h, value) {
+  const key = studioOf(value) || 'studio-espresso'
+  const studio = STUDIO_BACKDROPS[key]
   ctx.save()
-  const cool=baseColor==='#102D3D'
-  const base=ctx.createLinearGradient(0,0,w,h)
-  base.addColorStop(0,cool?'#153B4A':shadeHex(baseColor,18))
-  base.addColorStop(.48,cool?'#10232F':baseColor)
-  base.addColorStop(1,cool?'#060B15':'#090909')
-  ctx.fillStyle=base;ctx.fillRect(0,0,w,h)
-  // Texture is subdued; the light falls across the surface rather than creating
-  // a bright ring that competes with the photos.
-  ctx.globalCompositeOperation='soft-light';ctx.globalAlpha=.14
-  ctx.fillStyle=leatherPattern(ctx);ctx.fillRect(0,0,w,h)
-  ctx.globalCompositeOperation='source-over';ctx.globalAlpha=1
-  const glow=ctx.createRadialGradient(w*.18,h*.12,0,w*.18,h*.12,Math.max(w,h)*.82)
-  glow.addColorStop(0,cool?'rgba(30,125,146,.12)':'rgba(217,152,85,.12)')
-  glow.addColorStop(1,'rgba(0,0,0,0)')
-  ctx.fillStyle=glow;ctx.fillRect(0,0,w,h)
+  // 1. 천 바탕: 위는 조금 밝고 아래로 깊어지는 스튜디오 벽
+  const base = ctx.createLinearGradient(0, 0, 0, h)
+  base.addColorStop(0, studio.mid)
+  base.addColorStop(.54, studio.deep)
+  base.addColorStop(1, '#000000')
+  ctx.fillStyle = base
+  ctx.fillRect(0, 0, w, h)
+  // 2. 중앙 스포트라이트: 뒤에서 비추는 타원형 빛
+  const cx = w * .5, cy = h * .38, radius = Math.max(w, h) * .8
+  const spot = ctx.createRadialGradient(cx, cy, radius * .02, cx, cy, radius)
+  spot.addColorStop(0, hexToRgba(studio.light, .58))
+  spot.addColorStop(.2, hexToRgba(studio.accent, .5))
+  spot.addColorStop(.52, hexToRgba(studio.mid, .26))
+  spot.addColorStop(1, 'rgba(0,0,0,0)')
+  ctx.globalCompositeOperation = 'screen'
+  ctx.save()
+  ctx.translate(cx, cy)
+  ctx.scale(1, .74)
+  ctx.translate(-cx, -cy)
+  ctx.fillStyle = spot
+  ctx.fillRect(cx - radius, cy - radius, radius * 2, radius * 2)
+  ctx.restore()
+  // 3. 바닥에 떨어지는 부드러운 빛
+  const floor = ctx.createRadialGradient(w * .5, h * .92, 0, w * .5, h * .92, Math.max(w, h) * .58)
+  floor.addColorStop(0, hexToRgba(studio.accent, .3))
+  floor.addColorStop(1, 'rgba(0,0,0,0)')
+  ctx.fillStyle = floor
+  ctx.fillRect(0, h * .35, w, h * .65)
+  ctx.globalCompositeOperation = 'source-over'
+  // 4. 천 질감 (벨벳 결 / 캔버스 짜임)
+  ctx.save()
+  ctx.globalCompositeOperation = 'overlay'
+  ctx.globalAlpha = studio.texture === 'canvas' ? .14 : .17
+  ctx.fillStyle = studioTexture(ctx, studio.texture, Math.min(w, h))
+  ctx.fillRect(0, 0, w, h)
+  ctx.restore()
+  // 5. 가장자리를 죽여 조명을 한가운데로 모으는 비네트
+  ctx.globalCompositeOperation = 'multiply'
+  const vig = ctx.createRadialGradient(w * .5, h * .42, Math.min(w, h) * .1, w * .5, h * .46, Math.max(w, h) * .84)
+  vig.addColorStop(0, 'rgba(255,255,255,1)')
+  vig.addColorStop(.58, 'rgba(203,197,189,1)')
+  vig.addColorStop(1, 'rgba(28,24,22,1)')
+  ctx.fillStyle = vig
+  ctx.fillRect(0, 0, w, h)
   ctx.restore()
 }
 
@@ -1404,8 +1519,8 @@ function draw(canvas, maxSide, composition) {
     return
   }
   if (backgroundMode !== 'transparent' || element('format').value === 'jpeg') {
-    if (backgroundMode === 'studio-warm' || backgroundMode === 'studio-blue') {
-      paintStudioBackdrop(ctx,w,h,backgroundMode === 'studio-blue' ? '#102D3D' : '#362719')
+    if (studioOf(backgroundMode)) {
+      paintStudioBackdrop(ctx, w, h, backgroundMode)
     } else {ctx.fillStyle=background;ctx.fillRect(0,0,w,h)}
   }
   ctx.save()
@@ -1507,14 +1622,25 @@ function refresh() {
   if (element('open-layouts')) element('open-layouts').textContent = '구도 바꾸기 · ' + compositions.length + '개'
   if (element('backdrop')) {
     const themed = Boolean(specialLayouts[element('layout').value])
-    element('backdrop').value = themed ? 'theme' : backgroundMode
+    element('backdrop').value = themed ? 'theme' : (studioOf(backgroundMode) || backgroundMode)
     element('backdrop').disabled = themed
     element('backdrop-theme').hidden = !themed
     element('backdrop-note').hidden = !themed
     element('backdrop-note').textContent = element('layout').value.startsWith('frame-')
-      ? '이 구도는 전용 액자 배경을 사용합니다. 아래에서 액자 안쪽 색을 바꿀 수 있어요.'
+      ? '이 구도는 전용 액자를 사용합니다. 아래에서 액자 안쪽 색을 바꿀 수 있어요.'
       : '이 구도는 고유의 종이·필름·스튜디오 배경을 사용합니다.'
     element('swatches').hidden = themed && !element('layout').value.startsWith('frame-')
+  }
+  const studioKeyNow = studioOf(backgroundMode)
+  if (element('backdrop-current')) {
+    element('backdrop-current').textContent = studioKeyNow
+      ? `지금: ${STUDIO_BACKDROPS[studioKeyNow].label} — 가운데 조명이 있는 스튜디오 배경`
+      : backgroundMode === 'transparent' ? '지금: 투명 (PNG로 저장할 때만)' : `지금: 단색 ${element('color').value}`
+  }
+  const workmat = document.querySelector('.workmat')
+  if (workmat) {
+    if (studioKeyNow) workmat.dataset.studio = studioKeyNow
+    else delete workmat.dataset.studio
   }
   if (view === 'editor' && hasPhotos && !loading && !exporting) {
     draw(preview, 1200)
@@ -2606,6 +2732,22 @@ const filters = Array.from(element('filter').options, option => {
 tileGroups.set('filter', filters)
 
 const swatches = new Map()
+// 스튜디오 배경은 스와치를 누르면 바로 적용된다. 색 스와치보다 앞에 놓아
+// 편집실에서 가장 먼저 눈에 들어오게 한다.
+for (const [key, studio] of Object.entries(STUDIO_BACKDROPS)) {
+  const button = document.createElement('button')
+  button.className = 'studio-swatch'
+  button.dataset.studio = key
+  button.setAttribute('aria-label', studio.label)
+  button.title = studio.label
+  button.style.background = `radial-gradient(circle at 50% 34%,${studio.light},${studio.accent} 48%,${studio.mid} 74%,${studio.deep} 100%)`
+  button.onclick = () => {
+    backgroundMode = key
+    commit()
+  }
+  element('custom-swatch').before(button)
+  swatches.set(key, button)
+}
 for (const [value, label] of [['#ffffff','흰색'],['#f3eee1','크림색'],['#29292c','진회색'],['#000000','검정'],['transparent','투명']]) {
   const button = document.createElement('button')
   button.setAttribute('aria-label', label)
@@ -2626,7 +2768,10 @@ function syncTiles() {
     buttons.forEach((button, index) => button.setAttribute('aria-pressed', index === element(id).selectedIndex))
   }
   for (const [value, button] of swatches) {
-    button.setAttribute('aria-pressed', String(backgroundMode === 'transparent' ? value === 'transparent' : backgroundMode === 'color' && value === element('color').value))
+    const pressed = STUDIO_BACKDROPS[value]
+      ? studioOf(backgroundMode) === value
+      : backgroundMode === 'transparent' ? value === 'transparent' : backgroundMode === 'color' && value === element('color').value
+    button.setAttribute('aria-pressed', String(pressed))
   }
   const current = element('color').value
   element('custom-dot').style.background = current
@@ -2635,7 +2780,7 @@ function syncTiles() {
 }
 
 if (element('backdrop')) element('backdrop').onchange = () => {
-  backgroundMode = element('backdrop').value
+  backgroundMode = studioOf(element('backdrop').value) || element('backdrop').value
   commit()
 }
 
@@ -2663,7 +2808,7 @@ function commit() {
 }
 
 function restore(state) {
-  backgroundMode = state[0]
+  backgroundMode = studioOf(state[0]) || state[0]
   settings.forEach((id, index) => {
     const input = element(id)
     input[input.type === 'checkbox' ? 'checked' : 'value'] = state[index + 1]
