@@ -68,12 +68,10 @@ function grid(items, x, y, w, h, columns = Math.ceil(Math.sqrt(items.length * w 
 // cells. For a 3600x2400 canvas with 21 cells needed (20 photos, hero = 2
 // cells) it picks 5 cols x 5 rows: cell aspect 720/480 = 1.5 = canvas
 // aspect, score 0 + waste(4/21)*.6 = .114, beating 6x4 (.491) and 7x3 (.847).
-// NOTE on row counts: with the hero at top-left, 5x5 slots are [4,4,5,5,5]
-// and 19 rest photos cannot fill a "5+5+5+4" last row of 4 — that sum
-// ignores the hero's slot in rows 0-1. The balanced fill below gives
-// [4,4,4,4,3] (last row 3 photos, 2 empty, centred), which is the best
-// achievable last row for 5x5; sequential filling would leave 1 photo
-// alone in the last row.
+// NOTE on row counts: the hero is 2 cols x 2 rows at top-left, so the
+// 5x5 grid offers 3+3+5+5+5 = 21 non-hero slots for 19 rest photos.
+// Sequential fill gives [hero+3, hero+3, 5, 5, 3] (last row 3 photos,
+// 2 empty, centred); rows 0-3 are full width, no pyramid.
 function fitStrictGrid(count,w,h) {
   let best={cols:1,rows:Math.max(1,count),score:Infinity}
   const canvasAspect=w/h
@@ -94,30 +92,19 @@ function strictGrid(items, w, h, gap, hero) {
   const cellW = (w - gap * (cols - 1)) / cols
   const cellH = (h - gap * (rows - 1)) / rows
   const tiles = []
-  if (hero) tiles.push({photo: items[0], x: 0, y: 0, w: cellW, h: 2 * cellH + gap})
+  if (hero) tiles.push({photo: items[0], x: 0, y: 0, w: 2 * cellW + gap, h: 2 * cellH + gap})
   const rest = hero ? items.slice(1) : items.slice()
-  // Balance row populations (base + extra to the first rows, as in grid())
-  // instead of filling sequentially, so a short trailing row never leaves
-  // a handful of isolated photos beneath the main composition. Any photo
-  // left over because a hero row's cap was hit is placed in the first row
-  // with a spare slot, so every photo appears exactly once.
-  const base = Math.floor(rest.length / rows), extra = rest.length % rows
-  const rowCounts = []
-  for (let r = 0; r < rows; r++) {
-    const avail = cols - (hero && r < 2 ? 1 : 0)
-    rowCounts.push(Math.min(avail, base + (r < extra ? 1 : 0)))
-  }
-  let placed = rowCounts.reduce((s, n) => s + n, 0)
-  for (let r = 0; r < rows && placed < rest.length; r++) {
-    const avail = cols - (hero && r < 2 ? 1 : 0)
-    const add = Math.min(avail - rowCounts[r], rest.length - placed)
-    if (add > 0) { rowCounts[r] += add; placed += add }
-  }
+  // Sequential fill in reading order, skipping the hero's 2x2 block
+  // (cols 0-1, rows 0-1). No balanced distribution: every row is filled
+  // before the next row starts, so rows 0-3 are full width and only the
+  // last row can be partial. A partial row is centred within its
+  // available span. For 20 photos on 5x5: rows hold hero+3, hero+3, 5, 5, 3.
   let idx = 0
-  for (let r = 0; r < rows; r++) {
-    const take = rowCounts[r]
-    const startCol = hero && r < 2 ? 1 : 0
-    const rowOffset = (cols - (hero && r < 2 ? 1 : 0) - take) * (cellW + gap) / 2
+  for (let r = 0; r < rows && idx < rest.length; r++) {
+    const startCol = hero && r < 2 ? 2 : 0
+    const avail = cols - startCol
+    const take = Math.min(avail, rest.length - idx)
+    const rowOffset = (avail - take) * (cellW + gap) / 2
     for (let k = 0; k < take; k++) {
       const c = startCol + k
       tiles.push({photo: rest[idx++], x: rowOffset + c * (cellW + gap), y: r * (cellH + gap), w: cellW, h: cellH})
