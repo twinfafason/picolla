@@ -1,7 +1,7 @@
-/* Browser acceptance: 27 real layouts, thumbnails, mobile import and the face
+/* Browser acceptance: 30 real layouts, thumbnails, mobile import and the face
    fallback. Public bundled samples only.
    NODE_PATH=/tmp/picolla-tools/node_modules node web/tests/browser-visual.cjs
-   Set PICOLLA_UPDATE_THUMBNAILS=1 to regenerate the 27 layout examples. */
+   Set PICOLLA_UPDATE_THUMBNAILS=1 to regenerate the 30 layout examples. */
 const {chromium}=require('playwright')
 const assert=require('node:assert/strict')
 const fs=require('node:fs/promises')
@@ -66,7 +66,7 @@ const path=require('node:path')
       }}finally{photos.splice(0,photos.length,...base);element('layout').value='grid';element('size').value='3600,2400';refresh()}
       return count
     })
-    assert.equal(raster,162);results.push({rasterCases:raster})
+    assert.equal(raster,180);results.push({rasterCases:raster})
     if(process.env.PICOLLA_FACE_FIXTURE){
       const fixture=await fs.readFile(process.env.PICOLLA_FACE_FIXTURE)
       await context.route('**/qa-public-portrait.jpg',r=>r.fulfill({body:fixture,contentType:'image/jpeg'}))

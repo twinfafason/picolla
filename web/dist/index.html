@@ -17,7 +17,7 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,300;0,400;0,500;0,600;1,300;1,400&family=Noto+Serif+KR:wght@200;300;400;500;600&display=swap">
 <link rel="stylesheet" href="style.css?v=37">
 <script src="photo-engine.js?v=2" defer></script>
-<script src="app.js?v=33" defer></script>
+<script src="app.js?v=34" defer></script>
 <script src="workspace.js?v=3" defer></script>
 <script src="showcase.js?v=4" defer></script>
 <script src="hero.js?v=7" defer></script></head>
@@ -36,7 +36,7 @@
 <button class="pickle-brand" id="pickle-home" type="button">PICOLLA</button>
 <div class="pickle-links">
 <a class="pickle-link" href="#uses">콜라주 예시</a>
-<a class="pickle-link" href="#layouts">구도 스물일곱</a>
+<a class="pickle-link" href="#layouts">구도 서른</a>
 <a class="pickle-link" href="#gallery">자랑 갤러리</a>
 <a class="pickle-link" href="#faq-title">자주 묻는 질문</a>
 </div>
@@ -44,7 +44,7 @@
 <button class="pickle-menu" id="hero-menu" type="button" aria-label="둘러보기 메뉴 열기" aria-expanded="false" aria-controls="hero-menu-panel"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
 <div class="pickle-menu-panel" id="hero-menu-panel" hidden>
 <a class="pickle-link" href="#uses">콜라주 예시</a>
-<a class="pickle-link" href="#layouts">구도 스물일곱</a>
+<a class="pickle-link" href="#layouts">구도 서른</a>
 <a class="pickle-link" href="#gallery">자랑 갤러리</a>
 <a class="pickle-link" href="#faq-title">자주 묻는 질문</a>
 </div>
@@ -65,7 +65,7 @@
 <div class="pickle-cta">
 <p class="pickle-kicker">사진 콜라주 스튜디오</p>
 <h1>사진을 모아,<br><em>한 장으로.</em></h1>
-<p class="pickle-lede">수백 장의 순간이 한 장의 화보가 됩니다.<br>스물일곱 가지 구도, 사진은 이 기기 안에서만.</p>
+<p class="pickle-lede">수백 장의 순간이 한 장의 화보가 됩니다.<br>서른 가지 구도, 사진은 이 기기 안에서만.</p>
 <div class="pickle-actions">
 <button class="pickle-launch" id="start-photos" type="button">사진 열기 <span aria-hidden="true">→</span></button>
 <button class="pickle-demo" id="demo" type="button">예시로 먼저 해보기</button>
@@ -138,16 +138,18 @@
 
 <section class="layouts" id="layouts" aria-labelledby="layouts-title">
 <header data-reveal>
-<h2 id="layouts-title">구도 스물일곱 가지</h2>
+<h2 id="layouts-title">구도 서른 가지</h2>
 <p>사진 수와 분위기에 맞춰 고르세요.</p>
 </header>
-<ul class="strip" aria-label="구도 스물일곱 가지">
+<ul class="strip" aria-label="구도 서른 가지">
 <li><button data-layout="mosaic"><img src="showcase/layout-mosaic.jpg" alt="큰 사진 구도 예시" loading="lazy" width="900" height="675"><span>큰 사진</span></button></li>
 <li><button data-layout="magazine"><img src="showcase/layout-magazine.jpg" alt="잡지 구도 예시" loading="lazy" width="900" height="675"><span>잡지</span></button></li>
 <li><button data-layout="exhibition"><img src="showcase/layout-exhibition.jpg" alt="전시 포스터 구도 예시" loading="lazy" width="900" height="675"><span>전시 포스터</span></button></li>
 <li><button data-layout="frontpage"><img src="showcase/layout-frontpage.jpg" alt="신문 1면 구도 예시" loading="lazy" width="900" height="675"><span>신문 1면</span></button></li>
 <li><button data-layout="triptych"><img src="showcase/layout-triptych.jpg" alt="3폭 트립틱 구도 예시" loading="lazy" width="900" height="675"><span>3폭 트립틱</span></button></li>
 <li><button data-layout="spread"><img src="showcase/layout-spread.jpg" alt="양면 화보 구도 예시" loading="lazy" width="900" height="675"><span>양면 화보</span></button></li>
+<li><button data-layout="arch"><img src="showcase/layout-arch.jpg" alt="아치 갤러리 구도 예시" loading="lazy" width="900" height="675"><span>아치 갤러리</span></button></li>
+<li><button data-layout="diptych"><img src="showcase/layout-diptych.jpg" alt="모던 2분할 구도 예시" loading="lazy" width="900" height="675"><span>모던 2분할</span></button></li>
 <li><button data-layout="stack"><img src="showcase/layout-stack.jpg" alt="사진 더미 구도 예시" loading="lazy" width="900" height="675"><span>사진 더미</span></button></li>
 <li><button data-layout="contactsheet"><img src="showcase/layout-contactsheet.jpg" alt="35mm 필름 시트 구도 예시" loading="lazy" width="900" height="675"><span>35mm 필름 시트</span></button></li>
 <li><button data-layout="polaroid"><img src="showcase/layout-polaroid.jpg" alt="폴라로이드 산개 구도 예시" loading="lazy" width="900" height="675"><span>폴라로이드</span></button></li>
@@ -169,6 +171,7 @@
 <li><button data-layout="frame-gallery"><img src="showcase/layout-frame-gallery.jpg" alt="갤러리 프레임 구도 예시" loading="lazy" width="900" height="675"><span>갤러리 프레임</span></button></li>
 <li><button data-layout="frame-gold"><img src="showcase/layout-frame-gold.jpg" alt="골드 라인 프레임 구도 예시" loading="lazy" width="900" height="675"><span>골드 라인 프레임</span></button></li>
 <li><button data-layout="frame-walnut"><img src="showcase/layout-frame-walnut.jpg" alt="월넛 프레임 구도 예시" loading="lazy" width="900" height="675"><span>월넛 프레임</span></button></li>
+<li><button data-layout="frame-oak"><img src="showcase/layout-frame-oak.jpg" alt="오크 프레임 구도 예시" loading="lazy" width="900" height="675"><span>오크 프레임</span></button></li>
 </ul>
 </section>
 
@@ -259,7 +262,7 @@
 <section id="editor" hidden aria-label="콜라주 편집">
 <div class="edit-bar">
 <div class="editor-heading"><h1 class="project-name" id="editor-title" tabindex="-1"></h1><span id="editor-count">사진 0장</span></div>
-<div class="editor-actions"><button id="open-layouts" class="secondary">구도 27개 보기</button><div id="savebar"><select id="format" aria-label="저장 형식"><option value="jpeg">JPEG</option><option value="png">PNG</option></select><button class="primary" id="save" disabled>이미지 저장</button></div></div>
+<div class="editor-actions"><button id="open-layouts" class="secondary">구도 30개 보기</button><div id="savebar"><select id="format" aria-label="저장 형식"><option value="jpeg">JPEG</option><option value="png">PNG</option></select><button class="primary" id="save" disabled>이미지 저장</button></div></div>
 </div>
 <p id="import-result" role="status" hidden></p>
 <div class="workspace-tools">
@@ -274,7 +277,7 @@
 <button id="make-lead">대표 사진으로 쓰기</button><button id="uncrop">사진 전체 담기</button><button id="remove-photo">작품에서 빼기</button><button id="close-tools" class="quiet">닫기</button></div>
 <div class="settings" id="settings">
 <section><h2>구도</h2>
-<select id="layout" aria-label="구도"><optgroup label="에디토리얼 · 화보"><option value="mosaic">큰 사진</option><option value="magazine">잡지</option><option value="exhibition">전시 포스터</option><option value="frontpage">신문 1면</option><option value="triptych">3폭 트립틱</option><option value="spread">양면 화보</option></optgroup><optgroup label="아날로그 · 필름"><option value="stack">사진 더미</option><option value="contactsheet">35mm 필름 시트</option><option value="polaroid">폴라로이드</option><option value="filmstrip">영화 필름</option><option value="stamp">우표 시트</option><option value="fandeck">부채꼴 카드</option></optgroup><optgroup label="기하학 · 조형"><option value="shape">모양</option><option value="diagonal">대각선 띠</option><option value="golden">황금비율</option><option value="honeycomb">육각 벌집</option><option value="diamond">마름모 격자</option><option value="mandala">방사형</option></optgroup><optgroup label="격자 · 아카이브"><option value="grid" selected>그리드</option><option value="rows">행 맞춤</option><option value="columns">열 맞춤</option><option value="focus">가운데 강조</option><option value="wall">갤러리 월</option><option value="timeline">타임라인</option></optgroup><optgroup label="액자 · 스튜디오"><option value="frame-gallery">갤러리 프레임</option><option value="frame-gold">골드 라인 프레임</option><option value="frame-walnut">월넛 프레임</option></optgroup></select>
+<select id="layout" aria-label="구도"><optgroup label="에디토리얼 · 화보"><option value="mosaic">큰 사진</option><option value="magazine">잡지</option><option value="exhibition">전시 포스터</option><option value="frontpage">신문 1면</option><option value="triptych">3폭 트립틱</option><option value="spread">양면 화보</option><option value="arch">아치 갤러리</option><option value="diptych">모던 2분할</option></optgroup><optgroup label="아날로그 · 필름"><option value="stack">사진 더미</option><option value="contactsheet">35mm 필름 시트</option><option value="polaroid">폴라로이드</option><option value="filmstrip">영화 필름</option><option value="stamp">우표 시트</option><option value="fandeck">부채꼴 카드</option></optgroup><optgroup label="기하학 · 조형"><option value="shape">모양</option><option value="diagonal">대각선 띠</option><option value="golden">황금비율</option><option value="honeycomb">육각 벌집</option><option value="diamond">마름모 격자</option><option value="mandala">방사형</option></optgroup><optgroup label="격자 · 아카이브"><option value="grid" selected>그리드</option><option value="rows">행 맞춤</option><option value="columns">열 맞춤</option><option value="focus">가운데 강조</option><option value="wall">갤러리 월</option><option value="timeline">타임라인</option></optgroup><optgroup label="액자 · 스튜디오"><option value="frame-gallery">갤러리 프레임</option><option value="frame-gold">골드 라인 프레임</option><option value="frame-walnut">월넛 프레임</option><option value="frame-oak">오크 프레임</option></optgroup></select>
 <label id="shapes" hidden>모양<select id="shape"><option value="heart">하트</option><option value="circle">원</option><option value="cross">십자가</option><option value="letter">글자</option></select></label>
 <label id="letters" hidden>모양 글자<input id="letter" maxlength="14" value="P"></label></section>
 <section><h2>크기</h2>

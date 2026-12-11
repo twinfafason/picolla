@@ -90,6 +90,38 @@ for(const count of [5,6,12,20,37,100,101,200,499,500])for(const [w,h]of [[1200,8
   assert(Math.abs(hero.x)<.01&&Math.abs(hero.y)<.01,`heroGrid ${count}: hero is not at the corner`)
   for(let i=0;i<tiles.length;i++)for(let j=i+1;j<tiles.length;j++)assert(!overlaps(tiles[i],tiles[j]),`heroGrid ${count}: overlap`)
 }
+// 육각 벌집: 모든 칸이 같은 정육각형(폭 √3·r, 높이 2r)이고 서로 겹치지 않는다.
+for(const count of [5,20,200])for(const [w,h]of [[1600,1200],[1080,1350],[900,900]]){
+  const photos=Array.from({length:count},(_,i)=>({id:i,img:{width:1000,height:1000}}))
+  const tiles=api.specialLayouts.honeycomb(context(),w,h,photos,{title:'',subtitle:'',gap:0,titlePlacement:'bottom'})
+  assert.equal(tiles.length,count,`honeycomb ${count}: photo lost`)
+  const widths=new Set(tiles.map(t=>t.w.toFixed(3))),heights=new Set(tiles.map(t=>t.h.toFixed(3)))
+  assert.equal(widths.size,1,`honeycomb ${count}: hexagons are not the same width`)
+  assert.equal(heights.size,1,`honeycomb ${count}: hexagons are not the same height`)
+  const tile=tiles[0]
+  assert(Math.abs(tile.w/tile.h-Math.sqrt(3)/2)<.01,`honeycomb ${count}: not a regular hexagon (${(tile.w/tile.h).toFixed(3)})`)
+  // 정육각형 벌집에서 이웃한 두 중심의 거리는 정확히 한 폭(√3·r)이다.
+  const centers=tiles.map(t=>({x:t.x+t.w/2,y:t.y+t.h/2}))
+  let mind=Infinity
+  for(let i=0;i<centers.length;i++)for(let j=i+1;j<centers.length;j++)
+    mind=Math.min(mind,Math.hypot(centers[i].x-centers[j].x,centers[i].y-centers[j].y))
+  assert(mind>tile.w*.999,`honeycomb ${count}: hexagons overlap (min center distance ${mind.toFixed(1)} < pitch ${tile.w.toFixed(1)})`)
+}
+// 마름모 격자: 모든 조각이 같은 마름모이고, 이웃과 변만 맞닿는다.
+for(const count of [5,20,200]){
+  const photos=Array.from({length:count},(_,i)=>({id:i,img:{width:1000,height:1000}}))
+  const tiles=api.specialLayouts.diamond(context(),1600,1200,photos,{title:'',subtitle:'',gap:0,titlePlacement:'bottom'})
+  assert.equal(tiles.length,count,`diamond ${count}: photo lost`)
+  assert.equal(new Set(tiles.map(t=>t.w.toFixed(3))).size,1,`diamond ${count}: rhombi are not the same width`)
+  assert.equal(new Set(tiles.map(t=>t.h.toFixed(3))).size,1,`diamond ${count}: rhombi are not the same height`)
+  // 마름모가 변으로 맞닿는 이웃 중심 거리 = √((w/2)² + (h/2)²)
+  const tile=tiles[0],reach=Math.hypot(tile.w/2,tile.h/2)
+  const centers=tiles.map(t=>({x:t.x+t.w/2,y:t.y+t.h/2}))
+  let mind=Infinity
+  for(let i=0;i<centers.length;i++)for(let j=i+1;j<centers.length;j++)
+    mind=Math.min(mind,Math.hypot(centers[i].x-centers[j].x,centers[i].y-centers[j].y))
+  assert(mind>reach*.995,`diamond ${count}: rhombi overlap (min center distance ${mind.toFixed(1)} < ${reach.toFixed(1)})`)
+}
 assert.equal(api.photoDateValue({exifDate:'invalid',file:{lastModified:Date.UTC(2025,1,1)}}).source,'파일 날짜')
 assert.equal(api.photoDateValue({file:{lastModified:0}}),null)
 console.log(`PASS: ${checked} layout/count/size cases; all photos retained, finite positive geometry, export bounds, grid/rows/columns fill the canvas with no bands or overlaps, hero grid is an exact 2×2 cell, no dense slivers, balanced final rows.`)
