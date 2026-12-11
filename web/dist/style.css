@@ -429,10 +429,6 @@ body[data-view="welcome"] .mast{display:none}
 .shot-slot--polaroid{background:#F4EEE1;border:1px solid rgba(255,255,255,.65);border-radius:3px;padding:12px 12px 42px;
   box-shadow:0 40px 70px -20px rgba(0,0,0,.9),0 2px 0 rgba(255,255,255,.5) inset}
 .shot-slot--polaroid figcaption{color:#6B5A44;font-size:.74rem;letter-spacing:.14em}
-.pickle-seal{position:absolute;left:4.5%;top:12%;width:112px;height:112px;z-index:3;opacity:.9;pointer-events:none}
-.pickle-seal svg{width:100%;height:100%}
-.pickle-seal text{fill:#D2B486;font:400 .56rem/1 var(--sans);letter-spacing:.22em}
-.pickle-seal .seal-p{fill:#D2B486;font:400 44px/1 var(--serif);letter-spacing:0;text-anchor:middle}
 .pickle-cta{position:absolute;right:clamp(24px,5.5vw,88px);bottom:12%;z-index:4;max-width:31rem;text-align:left}
 .pickle-kicker{margin:0 0 18px;font:500 .72rem/1 var(--sans);letter-spacing:.34em;color:rgba(228,203,166,.86)}
 .pickle-cta h1{font:300 clamp(2.3rem,3.5vw,3.55rem)/1.2 var(--serif-kr);letter-spacing:-.03em;color:#F6F1E7}
@@ -454,7 +450,6 @@ body[data-view="welcome"] .mast{display:none}
 .pickle-scroll-dot{display:grid;place-items:center;width:40px;height:40px;border:1px solid rgba(242,236,225,.32);border-radius:50%;font-size:.95rem}
 @media(max-width:1000px){
   .pickle-links{display:none}
-  .pickle-seal{display:none}
   .pickle-word{width:92vw;top:8%}
   .ribbon{top:20%;height:26%}
   .shot-slot:nth-child(3){left:-8%;width:36vw}
