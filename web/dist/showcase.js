@@ -57,6 +57,7 @@
     window.PicollaLang.onChange(() => {
       if (lastWorks) renderWorks(lastWorks)
       if (lastNotes) renderNotes(lastNotes)
+      if (clap && clap.getAttribute('aria-pressed') === 'true') clap.textContent = L('박수 보냈습니다')
     })
   }
 
