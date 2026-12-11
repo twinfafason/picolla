@@ -1669,19 +1669,29 @@ function drawDiamond(ctx,w,h,ordered,source) {
    중심 사진을 감싸는 첫 링부터 바깥 링으로 갈수록 원이 조금씩 작아지고, 링 위에
    놓이는 원은 둘레에 꼭 맞는 개수만큼 고르게 배치한다. 같은 링의 원은 모두 같은
    반지름을 쓰므로 서로 겹치지 않고, 링끼리도 사이가 벌어진다. */
-function mandalaRings(count) {
+function mandalaPlan(count, gap = .16) {
+  // 사진 수를 링에 나눈다(바깥 링에 더 많이). 각 원은 링 둘레에 꼭 맞는 크기보다
+  // 크지 않게 잡고, 중심에서 바깥으로 갈수록 반지름을 줄여 조화롭게 작아진다.
+  const rc = 1
+  const shares = count < 1 ? []
+    : count <= 8 ? [count]
+    : count <= 40 ? [Math.max(2, Math.round(count * .3)), 0]
+    : [Math.max(2, Math.round(count * .18)), Math.max(3, Math.round(count * .3)), 0]
+  if (shares.length) shares[shares.length - 1] = count - shares.slice(0, -1).reduce((a, b) => a + b, 0)
   const rings = []
-  let orbit = 1, radius = .62, total = 0
-  for (let j = 0; j < 14 && total < count; j++) {
-    radius = j === 0 ? radius : Math.max(.06, radius * .9)
-    // 중심 사진과 링 사이, 링과 링 사이에 숨 쉴 틈을 둔다.
-    orbit = j === 0 ? 1 + radius + .18
-      : orbit + rings[rings.length - 1].radius + radius + .18
-    const capacity = Math.max(1, Math.floor(Math.PI / Math.asin(Math.min(.95, radius * 1.02 / orbit))))
-    rings.push({ orbit, radius, capacity })
-    total += capacity
+  let prevOrbit = rc, prevRadius = rc
+  for (let j = 0; j < shares.length; j++) {
+    const n = Math.max(1, shares[j])
+    let radius = j === 0 ? rc * .88 : prevRadius * .9
+    let orbit = j === 0 ? rc + radius + gap : prevOrbit + prevRadius + radius + gap
+    const fit = orbit * Math.sin(Math.PI / n) * .98
+    radius = Math.min(radius, fit)
+    orbit = j === 0 ? rc + radius + gap : prevOrbit + prevRadius + radius + gap
+    rings.push({ orbit, radius, count: n })
+    prevOrbit = orbit
+    prevRadius = radius
   }
-  return { rings, total }
+  return rings
 }
 
 function drawMandala(ctx,w,h,ordered,source) {
@@ -1692,37 +1702,15 @@ function drawMandala(ctx,w,h,ordered,source) {
     const caption=source.title.trim()||source.subtitle.trim(),foot=caption?unit*.072:0
     const cx=w/2,cy=(h-foot)/2
     const maxR=Math.min(w*.465,(h-foot)*.465)
-    let best=null
-    for(let k=1;k<=6;k++){
-      // 링 수를 늘려 가며 사진 수를 가장 알맞게 담는 구성을 고른다.
-      const plan=mandalaRings(count-1)
-      if(!plan.rings.length)continue
-      const rings=plan.rings.slice(0,k)
-      const capacity=rings.reduce((sum,ring)=>sum+ring.capacity,0)
-      if(capacity<count-1)continue
-      const slack=capacity-(count-1)
-      const score=slack+k*.6
-      if(!best||score<best.score)best={rings,capacity,slack,score}
-    }
-    const rings=best?best.rings:[{orbit:2.2,radius:.6,capacity:Math.max(1,count-1)}]
-    const capacity=rings.reduce((sum,ring)=>sum+ring.capacity,0)
-    const outer=rings[rings.length-1].orbit+rings[rings.length-1].radius
+    const rings=mandalaPlan(Math.max(0,count-1))
+    const outer=rings.length?rings[rings.length-1].orbit+rings[rings.length-1].radius:1
     const s=maxR/outer
-    const rc=s, r0=rc*1.02
-    // 링마다 배정할 사진 수: 둘레 용량에 비례해 나누고, 남는 장은 마지막 링에 둔다.
-    const counts=[]
-    let left=count-1
-    rings.forEach((ring,index)=>{
-      if(index===rings.length-1){counts.push(left);return}
-      const share=Math.round((count-1)*ring.capacity/Math.max(1,capacity))
-      const take=Math.max(0,Math.min(left,ring.capacity,Math.min(share,left)))
-      counts.push(take);left-=take
-    })
+    const rc=s
     const orbs=[]
     orbs.push({photo:ordered[0],r:rc,x:cx,y:cy})
     let index=1
     rings.forEach((ring,ri)=>{
-      const n=counts[ri]
+      const n=ring.count
       if(!n)return
       const orbit=ring.orbit*s,r=ring.radius*s
       const base=-Math.PI/2+(ri%2?Math.PI/n:0)
