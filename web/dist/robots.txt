@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://picolla.with4him.workers.dev/sitemap.xml

@@ -672,6 +672,16 @@
     lang = next
     document.documentElement.lang = next
     document.title = text('PICOLLA — 사진을 모아, 한 장으로')
+    const description = document.querySelector('meta[name="description"]')
+    if (description) {
+      description.setAttribute('content', text('휴대폰 사진이나 폴더에서 골라, 원하는 구도로 한 장에 담는 사진 콜라주.'))
+    }
+    const canonical = document.querySelector('link[rel="canonical"]')
+    if (canonical) {
+      canonical.setAttribute('href', next === 'en'
+        ? 'https://picolla.with4him.workers.dev/?lang=en'
+        : 'https://picolla.with4him.workers.dev/')
+    }
     if (options.persist !== false) {
       try { localStorage.setItem(STORE, next) } catch {}
     }
@@ -686,6 +696,10 @@
   }
 
   function detect() {
+    try {
+      const asked = new URLSearchParams(location.search).get('lang')
+      if (asked === 'ko' || asked === 'en') return asked
+    } catch {}
     try {
       const saved = localStorage.getItem(STORE)
       if (saved === 'ko' || saved === 'en') return saved
