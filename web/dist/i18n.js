@@ -46,9 +46,6 @@
     '작품 둘러보기': 'Browse the gallery',
     '원본 사진은 기기에서만 처리합니다': 'Your original photos are processed only on this device',
     '한 작품 500장까지': 'Up to 500 photos per piece',
-    '무료': 'Free',
-    '원본 사진은 기기에서만 처리합니다 · 한 작품 500장까지 · 무료':
-      'Originals stay on your device · Up to 500 photos per piece · Free',
     '아래로 살펴보기': 'Scroll to explore',
     '이탈리아 여행 사진 여섯 장을 폴라로이드처럼 늘어놓은 모습':
       'Six Italian travel photos laid out like Polaroids',
@@ -202,7 +199,7 @@
     '네. "사진 열기"에서 휴대폰의 사진을 고르거나 파일·폴더를 가져올 수 있습니다. iCloud 등 클라우드에만 있는 사진은 기기로 내려받는 시간이 먼저 필요할 수 있습니다. 홈화면에 추가해 사용할 수도 있습니다.':
       'Yes. “Open photos” picks from your phone library or imports files and folders. Photos kept only in iCloud or another cloud may need time to download to the device first. You can also add PICOLLA to your home screen.',
     '요금이 드나요?': 'Does it cost anything?',
-    '아니요. PICOLLA는 무료로 사용할 수 있습니다.': 'No. PICOLLA is free to use.',
+    '아니요. PICOLLA는 결제 없이 사용할 수 있습니다.': 'No. PICOLLA can be used without any payment.',
     '사진을 모아, 한 장으로': 'Gather your photos into one print',
     '콜라주에 쓰는 원본 사진은 내 기기에서 처리합니다. \'내 완성작 소개하기\'에서 공개에 동의해 보내신 이미지와 소개만 운영자 확인 후 갤러리에 공개합니다.':
       'Source photos are processed on your device. Only images and notes you send with consent through “Share your piece” appear in the gallery, after review.',
