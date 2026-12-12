@@ -17,9 +17,9 @@
      with {placeholders}, or functions when English needs a plural. */
   const EN = {
     /* document */
-    'PICOLLA — 사진을 모아, 한 장으로': 'PICOLLA — Gather your photos into one print',
-    '휴대폰 사진이나 폴더에서 골라, 원하는 구도로 한 장에 담는 사진 콜라주.':
-      'Choose photos from your phone or a folder and gather them into a single collage, in the layout you want.',
+    'PICOLLA — 사진 콜라주 만들기 | 사진을 모아 한 장으로': 'PICOLLA — Photo Collage Maker | Gather Your Photos into One Print',
+    '사진 콜라주 만들기, PICOLLA. 휴대폰 사진이나 폴더에서 골라 서른 가지 구도로 한 장에 담는 포토 콜라주 웹앱. 설치 없이 브라우저에서 바로 사용하세요.':
+      'PICOLLA is a photo collage maker. Choose photos from your phone or a folder and combine them into one print in thirty layouts, right in your browser with no install.',
 
     /* header, navigation, hero */
     'PICOLLA 홈으로': 'PICOLLA home',
@@ -671,10 +671,10 @@
     const changed = next !== lang
     lang = next
     document.documentElement.lang = next
-    document.title = text('PICOLLA — 사진을 모아, 한 장으로')
+    document.title = text('PICOLLA — 사진 콜라주 만들기 | 사진을 모아 한 장으로')
     const description = document.querySelector('meta[name="description"]')
     if (description) {
-      description.setAttribute('content', text('휴대폰 사진이나 폴더에서 골라, 원하는 구도로 한 장에 담는 사진 콜라주.'))
+      description.setAttribute('content', text('사진 콜라주 만들기, PICOLLA. 휴대폰 사진이나 폴더에서 골라 서른 가지 구도로 한 장에 담는 포토 콜라주 웹앱. 설치 없이 브라우저에서 바로 사용하세요.'))
     }
     const canonical = document.querySelector('link[rel="canonical"]')
     if (canonical) {
@@ -714,7 +714,7 @@
   /* ── wiring ──────────────────────────────────────────────────────────── */
   lang = detect()
   document.documentElement.lang = lang
-  document.title = text('PICOLLA — 사진을 모아, 한 장으로')
+  document.title = text('PICOLLA — 사진 콜라주 만들기 | 사진을 모아 한 장으로')
 
   const start = () => {
     paintSwitches()
