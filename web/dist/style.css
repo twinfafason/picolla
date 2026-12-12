@@ -88,7 +88,7 @@ body[data-view="welcome"] main{max-width:none;padding:0}
 select{border:1px solid var(--line);border-radius:var(--field);background:var(--panel);padding:.65rem .7rem;min-height:44px;font-size:1rem;max-width:100%}
 .desk{display:grid;grid-template-columns:minmax(0,1fr) minmax(260px,300px);gap:28px;align-items:start}
 .workmat{--mat-glow:rgba(170,104,53,.32);--mat-1:#32261D;--mat-2:#1D1A17;--mat-3:#0F1010;
-  display:grid;place-items:center;height:clamp(360px,64vh,760px);min-width:0;padding:clamp(12px,2.1vw,32px);position:relative;border:1px solid rgba(210,180,134,.16);border-radius:var(--field);
+  display:grid;place-items:center;height:auto;min-height:clamp(200px,28vh,300px);min-width:0;padding:clamp(12px,2.1vw,32px);position:relative;border:1px solid rgba(210,180,134,.16);border-radius:var(--field);
   background:radial-gradient(ellipse 68% 58% at 50% 0%,var(--mat-glow),transparent 68%),linear-gradient(135deg,var(--mat-1),var(--mat-2) 48%,var(--mat-3));box-shadow:inset 0 1px 0 rgba(255,240,215,.04);transition:background .35s ease}
 /* 작품 배경을 스튜디오로 고르면 작업판도 같은 조명과 색으로 바뀐다. */
 .workmat[data-studio="studio-espresso"]{--mat-glow:rgba(246,200,140,.26);--mat-1:#2A1A0E;--mat-2:#170F08;--mat-3:#0A0704}
@@ -96,7 +96,9 @@ select{border:1px solid var(--line);border-radius:var(--field);background:var(--
 .workmat[data-studio="studio-midnight"]{--mat-glow:rgba(159,200,247,.24);--mat-1:#0E1D31;--mat-2:#091322;--mat-3:#03060C}
 .workmat[data-studio="studio-emerald"]{--mat-glow:rgba(138,223,184,.22);--mat-1:#0C241D;--mat-2:#071712;--mat-3:#020806}
 .workmat[data-studio="studio-gold"]{--mat-glow:rgba(248,225,168,.28);--mat-1:#2E220D;--mat-2:#1A1308;--mat-3:#0B0702}
-.workmat canvas,.workmat>img{max-width:100%;max-height:100%;object-fit:contain;width:auto;height:auto;min-height:0;box-shadow:0 14px 30px #0007,0 0 0 1px rgba(242,236,225,.08)}
+/* 작업판은 캔버스 높이에 맞춰 줄어들고 늘어난다. 위아래에 검은 빈 자리를 남기지 않고,
+   캔버스 사방에 같은 두께의 매트만 남는다. 캔버스 그림자도 아래로 치우치지 않게 둔다. */
+.workmat canvas,.workmat>img{max-width:100%;max-height:min(66vh,720px);object-fit:contain;width:auto;height:auto;min-height:0;box-shadow:0 0 0 1px rgba(242,236,225,.08),0 0 34px rgba(0,0,0,.42)}
 .workmat canvas{cursor:crosshair}
 @keyframes canvasReveal{from{opacity:.5}to{opacity:1}}
 .workmat canvas.reveal{animation:canvasReveal .2s ease}
@@ -377,7 +379,8 @@ dialog .primary,#download-export{display:inline-flex;align-items:center;justify-
   #savebar #save{flex:1;min-height:48px}
   #savebar #format{min-height:48px}
   .desk{display:flex;flex-direction:column;gap:22px}
-  .workmat{height:44svh;min-height:260px;max-height:500px;width:100%;padding:14px}
+  .workmat{min-height:200px;width:100%;padding:14px}
+  .workmat canvas,.workmat>img{max-height:min(46svh,460px)}
   .inspector{width:100%;max-height:none;overflow:visible;padding:0}
   .settings>section{padding:18px 0}
   .settings select,.settings input:not([type]),.titles input{font-size:1rem}

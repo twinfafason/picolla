@@ -330,11 +330,13 @@ function pycasaGrid(items, w, gap = 0, targetHeight = 0) {
   }
   // 줄 나누는 자리를 동적 계획법으로 잡는다. 줄마다 (남은 비율 ÷ 남은 줄)만큼 담는
   // 자리를 좁게 살펴보며, 줄 높이의 로그가 기준값에 가장 고르게 모이는 나눔을 고른다.
-  const balance = rows => {
+  // 기준값은 원하는 판 높이를 줄 수로 나눈 값(desired)이다. 고른 작품의 틀에 줄 높이를
+  // 맞추어 나누므로, 세로 틀을 고르면 세로로 길게 이어지는 판이 나온다.
+  const balance = (rows, desired = 0) => {
     const mean = n / rows
     const most = Math.max(1, Math.ceil(mean * 1.7))
     const least = Math.max(1, Math.floor(mean * .5))
-    const target = w / (total / rows)
+    const target = desired > 0 ? desired : w / (total / rows)
     const pre = new Float64Array(n + 1)
     for (let i = 0; i < n; i++) pre[i + 1] = pre[i] + ratio[i]
     const back = new Int32Array((rows + 1) * (n + 1)).fill(-1)
@@ -366,26 +368,40 @@ function pycasaGrid(items, w, gap = 0, targetHeight = 0) {
     return bands.length === rows ? bands : split(rows)
   }
 
-  // 줄 수 후보: 기준 높이에 맞는 줄 수 주변을 살펴, 사진 판 높이가 기준에 가깝고
-  // 줄 높이가 고르게 나오는 쪽을 고른다.
+  // 줄 수 후보: 기준 높이에 맞는 줄 수 주변을 넓게 살펴본다. 후보마다 실제로 그릴 나눔
+  // (동적 계획법)을 그대로 만들어 재므로, 고른 줄 수와 그려지는 판이 어긋나지 않는다.
+  // 사진 판 높이가 기준 높이에 가까운 쪽을 먼저 보고, 줄 높이가 고르게 나오는 쪽을
+  // 함께 본다. 고른 작품의 가로:세로(w ÷ 기준 높이)와 결과의 가로:세로를 견주어, 세로
+  // 작품을 골랐는데 결과가 세로로 충분히 길지 않으면(또는 그 반대면) 더 크게 감점한다.
   const ideal = targetHeight > 0
     ? Math.round(Math.sqrt(targetHeight * total / w))
     : Math.round(Math.sqrt(n))
-  let best = null
-  for (let rows = Math.max(1, ideal - 3); rows <= Math.min(n, Math.max(1, ideal + 4)); rows++) {
-    const bands = split(rows)
-    if (bands.length !== rows || bands.some(band => !(band.count > 0))) continue
+  const want = targetHeight > 0 ? w / targetHeight : 1
+  const shaped = Math.abs(Math.log(want)) > .02
+  const plan = rows => {
+    const bands = balance(rows, targetHeight > 0 ? targetHeight / rows : 0)
+    if (bands.length !== rows || bands.some(band => !(band.count > 0))) return null
     const heights = bands.map(rowHeight)
     const meanHeight = heights.reduce((sum, value) => sum + value, 0) / heights.length
     const variation = heights.reduce((sum, value) => sum + Math.abs(Math.log(value / meanHeight)), 0) / heights.length
     const natural = heights.reduce((sum, value) => sum + value, 0) + gutter * (bands.length - 1)
-    const score = Math.abs(Math.log(natural / (targetHeight > 0 ? targetHeight : w))) + variation * 1.2
-    if (!best || score < best.score) best = { rows, score }
+    // 결과의 가로:세로. 고른 틀보다 납작하면(세로 틀) 또는 세로로 서면(가로 틀) 덜 찼다.
+    const got = w / natural
+    const short = !shaped ? 0 : want < 1
+      ? .8 * Math.max(0, Math.log(got / want))
+      : .8 * Math.max(0, -Math.log(got / want))
+    const score = Math.abs(Math.log(got / want)) + variation + short
+    return { bands, score }
+  }
+  let best = null
+  const span = targetHeight > 0 ? 5 : 1
+  for (let rows = Math.max(1, ideal - span); rows <= Math.min(n, ideal + span - 1); rows++) {
+    const candidate = plan(rows)
+    if (candidate && (!best || candidate.score < best.score)) best = { rows, ...candidate }
   }
   if (!best) return { tiles: [], height: 0, rows: 0 }
-  // 고른 줄 수로 나누는 자리를 동적 계획법으로 다시 잡는다. 줄 높이가 한 기준값에
-  // 가장 고르게 모이는 자리를 찾으므로, 위아래로 들쭉날쭉한 줄이 남지 않는다.
-  const bands = balance(best.rows)
+  // 고른 줄 수로 나눈 판을 그대로 그린다.
+  const bands = best.bands
   const tiles = []
   let y = 0
   for (const band of bands) {
@@ -2519,8 +2535,10 @@ function canvasGeometry(mode, ordered, maxSide) {
   const overlayTitle = titlePlacement === 'center'
   const poster = titleStyle === 'poster'
   const band = unit * ((title ? (poster ? .13 : .065) : 0) + (subtitle ? .04 : 0))
+  // 매트는 픽셀 단위 정수로 잡는다. 위·아래 여백이 같은 수만큼 들어가므로(제목 띠가
+  // 없을 때는 캔버스 위아래 여백이 정확히 같다) 반올림 때문에 한쪽이 두꺼워지지 않는다.
   const studioMat = studioOf(backgroundMode)
-    ? Math.min(w, (overlayTitle ? presetHeight : presetHeight - band)) * .038 : 0
+    ? Math.max(1, Math.round(Math.min(w, (overlayTitle ? presetHeight : presetHeight - band)) * .038)) : 0
   let h = presetHeight
   let gridPlan = null
   if (mode === 'grid' && ordered.length) {
@@ -2529,8 +2547,9 @@ function canvasGeometry(mode, ordered, maxSide) {
     const areaW = w - studioMat * 2
     const nominal = Math.max(unit * .5, (overlayTitle ? presetHeight : presetHeight - band) - studioMat * 2)
     gridPlan = pycasaGrid(ordered, areaW, gap, nominal)
-    // 반올림으로 사진 판 아래가 잘리지 않도록 캔버스 높이는 올림한다(1px 미만 여유).
-    if (gridPlan.tiles.length) h = Math.ceil(gridPlan.height + studioMat * 2 + (overlayTitle ? 0 : band))
+    // 사진 판의 소수점 아래를 올려 담고, 그 위아래에 같은 매트를 둔다. 사진이 잘리지
+    // 않도록 1px 미만의 여유만 아래에 남고, 위아래 여백은 같은 값이 된다.
+    if (gridPlan.tiles.length) h = Math.ceil(gridPlan.height) + studioMat * 2 + (overlayTitle ? 0 : band)
   }
   const photoHeight = overlayTitle ? h : h - band
   const offsetY = !overlayTitle && titlePlacement === 'top' ? band : 0
