@@ -57,7 +57,8 @@ for(const lead of [true,false]){
         // 가장자리를 넘어 그려진 뒤 잘린다 — 둘 다 그릴 때 캔버스로 잘라 낸다.
         if(mode==='stack')assert(Math.min(bw,bh)>Math.sqrt(w*h/count)*.3,`${label}: ruined pile card`)
         // 대각선 띠는 비스듬한 띠가 가장자리 밖까지 이어지므로 위치는 따로 재지 않는다.
-        else if(mode!=='diagonal')assert(cx-bw/2>=-0.01&&cy-bh/2>=-0.01&&cx+bw/2<=w+.01&&cy+bh/2<=h+.01,`${label}: photo extends outside export`)
+        // 그리드는 줄 높이의 합만큼 캔버스가 늘어나므로 h보다 아래까지 내려갈 수 있다.
+        else if(mode!=='diagonal'&&mode!=='grid')assert(cx-bw/2>=-0.01&&cy-bh/2>=-0.01&&cx+bw/2<=w+.01&&cy+bh/2<=h+.01,`${label}: photo extends outside export`)
         minX=Math.min(minX,t.x);minY=Math.min(minY,t.y);maxX=Math.max(maxX,t.x+t.w);maxY=Math.max(maxY,t.y+t.h)
       }
       // 사진 더미는 캔버스를 빽빽하게 덮어야 한다(겹침 때문에 넓이는 캔버스보다 크다).
@@ -66,8 +67,8 @@ for(const lead of [true,false]){
         assert(minX<=.01&&minY<=.01&&maxX>=w-.01&&maxY>=h-.01,`${label}: pile leaves a bare edge`)
       }
       if(mode==='stack')for(const t of tiles)assert(Math.abs(t.w/t.h-t.photo.img.width/t.photo.img.height)<1e-6,`${label}: printed card is cropped`)
-      // 그리드·행 맞춤·열 맞춤은 캔버스를 빈 띠 없이 꽉 채워야 한다.
-      if(['grid','rows','columns'].includes(mode)){
+      // 행 맞춤·열 맞춤은 캔버스를 빈 띠 없이 꽉 채워야 한다.
+      if(['rows','columns'].includes(mode)){
         assert(Math.abs(area(tiles)/(w*h)-1)<1e-6,`${label}: canvas not filled (${(area(tiles)/(w*h)).toFixed(3)})`)
         assert(minX<=.01&&minY<=.01&&maxX>=w-.01&&maxY>=h-.01,`${label}: band left at the edge`)
         for(let i=0;i<tiles.length;i+=Math.max(1,Math.floor(tiles.length/40)))for(let j=i+1;j<tiles.length;j+=Math.max(1,Math.floor(tiles.length/40)))
@@ -76,13 +77,21 @@ for(const lead of [true,false]){
       // 셀 안에서 잘라 담으므로 비율 편차는 있지만, 원본을 세 배 이상 비틀어 담지는 않는다.
       if(['rows','columns'].includes(mode))
         for(const t of tiles)assert(Math.abs(Math.log((t.w/t.h)/(t.photo.img.width/t.photo.img.height)))<1.4,`${label}: extreme crop`)
-      // 모듈 격자는 칸마다 사진 비율에 맞춰 자르므로 평균적으로 잘리는 정도가 작아야 한다.
-      if(mode==='grid'&&count>=5){
-        const crops=tiles.map(t=>Math.abs(Math.log((t.w/t.h)/(t.photo.img.width/t.photo.img.height))))
-        const meanCrop=crops.reduce((a,b)=>a+b,0)/crops.length
-        assert(meanCrop<.85,`${label}: mosaic crops too much (mean ${meanCrop.toFixed(2)})`)
-        assert(Math.max(...crops)<2.2,`${label}: mosaic sliver (crop ${Math.max(...crops).toFixed(2)})`)
-        for(const t of tiles)assert(Math.min(t.w,t.h)>Math.min(w,h)*.008,`${label}: mosaic hairline cell`)
+      // 그리드(피카사 방식): 사진을 한 장도 자르지 않고 원래 비율 그대로 담고, 줄마다
+      // 폭을 꼭 채운다. 캔버스 높이는 줄 높이의 합에 맞춰 자연스럽게 늘어난다.
+      if(mode==='grid'){
+        for(const t of tiles)assert(Math.abs(Math.log((t.w/t.h)/(t.photo.img.width/t.photo.img.height)))<1e-9,`${label}: grid cropped a photo`)
+        const bands=new Map()
+        for(const t of tiles){const key=t.y.toFixed(6);if(!bands.has(key))bands.set(key,[]);bands.get(key).push(t)}
+        for(const list of bands.values()){
+          list.sort((a,b)=>a.x-b.x)
+          assert(Math.abs(list[0].x)<1e-6,`${label}: grid row does not start at the left edge`)
+          assert(Math.abs(list[list.length-1].x+list[list.length-1].w-w)<1e-6,`${label}: grid row does not reach the right edge`)
+          for(const t of list)assert(Math.abs(t.h-list[0].h)<1e-6,`${label}: grid row heights differ`)
+        }
+        for(let i=0;i<tiles.length;i++)for(let j=i+1;j<tiles.length;j++)assert(!overlaps(tiles[i],tiles[j]),`${label}: grid photos overlap`)
+        assert(maxX>=w-.01,`${label}: grid does not reach the right edge`)
+        assert(maxY>=-1e-6&&maxY<=Math.max(w,h)*3,`${label}: grid height is out of scale`)
       }
       if(['filmstrip','contactsheet','frontpage','frame-gallery','frame-gold','frame-walnut','timeline'].includes(mode)&&count>=78){
         assert(Math.min(...tiles.map(t=>Math.min(t.w,t.h)))>Math.min(w,h)*.008,`${label}: microscopic sliver`)
@@ -142,4 +151,4 @@ for(const count of [5,20,200]){
 }
 assert.equal(api.photoDateValue({exifDate:'invalid',file:{lastModified:Date.UTC(2025,1,1)}}).source,'파일 날짜')
 assert.equal(api.photoDateValue({file:{lastModified:0}}),null)
-console.log(`PASS: ${checked} layout/count/size cases; all photos retained, finite positive geometry, export bounds, grid/rows/columns fill the canvas with no bands or overlaps, hero grid is an exact 2×2 cell, no dense slivers, balanced final rows.`)
+console.log(`PASS: ${checked} layout/count/size cases; all photos retained, finite positive geometry, export bounds, rows/columns fill the canvas with no bands or overlaps, grid keeps every photo at its own ratio with edge-to-edge rows and a natural height, hero grid is an exact 2×2 cell, no dense slivers, balanced final rows.`)

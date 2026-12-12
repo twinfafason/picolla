@@ -367,7 +367,7 @@
     '검정': 'Black',
 
     /* layout notes */
-    '크고 작은 칸을 퍼즐처럼': 'Large and small frames, fitted like a puzzle',
+    '사진을 자르지 않고 원래 비율로': 'Every photo at its own shape, never cropped',
     '인화 사진을 겹쳐 쌓은 판': 'Prints stacked into a pile',
     '가로 줄에 사진 전체 담기': 'Every photo in even rows',
     '세로 줄에 사진 전체 담기': 'Every photo in even columns',

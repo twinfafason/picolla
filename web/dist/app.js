@@ -20,7 +20,7 @@ let lastRemoved
 let previewTiles = []
 let statusTimer = 0
 const layoutNotes = {
-  grid: '크고 작은 칸을 퍼즐처럼', rows: '가로 줄에 사진 전체 담기', columns: '세로 줄에 사진 전체 담기',
+  grid: '사진을 자르지 않고 원래 비율로', rows: '가로 줄에 사진 전체 담기', columns: '세로 줄에 사진 전체 담기',
   stack: '인화 사진을 겹쳐 쌓은 판',
   mosaic: '대표 사진과 나머지 사진을 함께', magazine: '대표 사진 아래에 추억 모으기',
   exhibition: '여백과 제목이 있는 한 장', frontpage: '대표 사진과 작은 사진을 신문처럼',
@@ -286,88 +286,119 @@ function cleanGrid(items, w, h) {
   return tiles
 }
 
-// 칸 크기의 변화: 사진마다 정해진(같은 묶음이면 늘 같은) 가중치를 주되, 장수가
-// 많아질수록 차이를 줄여 500장에서도 큰 칸 몇 개가 판을 어지럽히지 않게 한다.
-function bentoWeight(index, count = 1) {
-  const r = Math.abs(Math.sin(index * 7.3189 + 21.113) * 3571.1583) % 1
-  const raw = r < .17 ? 2.5 : r < .46 ? 1.55 : 1
-  const spread = count > 400 ? .08 : count > 250 ? .16 : count > 90 ? .45 : count > 36 ? .8 : 1
-  return 1 + (raw - 1) * spread
-}
-
-// 그리드: 크고 작은 칸이 퍼즐처럼 물리는 모듈 격자(bento). 캔버스를 두 쪽으로
-// 나누기를 되풀이하되, ① 칸 사이 틈은 어디서나 정확히 같은 두께(gap)로 남기고,
-// ② 나누는 자리는 사진들의 면적과 가로세로 비율을 함께 보아 정한다(가로 사진은
-// 가로로 긴 칸, 세로 사진은 세로로 긴 칸). 사진이 잘리는 면적이 적고, 모든 칸이
-// 캔버스를 빈틈없이 채운다(마지막 줄이 남거나 모자라지 않는다).
-// 틈은 칸을 나눌 때 미리 빼 두므로 사진을 그릴 때 다시 줄이지 않는다(inset).
-function bentoGrid(items, w, h, gap = 0) {
+// 그리드(피카사 방식): 사진을 한 장도 자르지 않고 원래 비율 그대로 잇는다. 한 줄에
+// 담긴 사진의 비율을 모두 더한 값이 그 줄의 높이를 정하고(높이 = 내용 폭 ÷ 비율 합),
+// 사진 폭은 비율 × 줄 높이이므로 어떤 사진도 늘어나거나 잘리지 않는다. 줄 높이의
+// 합이 곧 사진 판의 높이가 되고, 캔버스 높이는 그 값에 따라 자연스럽게 늘고 줄어든다
+// (정해진 높이에 맞추려고 줄을 억지로 늘이지 않으므로 아래에 빈 띠가 남지 않는다).
+// 줄 나누기는 사진 수와 비율을 함께 보아 고르고, 줄마다 사진 수를 고르게 나눠
+// 마지막 줄만 커지거나 작아지지 않게 한다.
+function pycasaGrid(items, w, gap = 0, targetHeight = 0) {
   const n = items.length
-  if (!n || w <= 0 || h <= 0) return []
-  const gutter = Math.max(0, Math.min(gap, Math.min(w, h) * .05))
-  const cell = Math.sqrt(w * h / n)
-  const minSide = cell * .28
-  const logAspect = new Float64Array(n + 1), mass = new Float64Array(n + 1)
-  for (let index = 0; index < n; index++) {
-    const ratio = Math.max(.4, Math.min(3, photoRatio(items[index])))
-    logAspect[index + 1] = logAspect[index] + Math.log(ratio)
-    mass[index + 1] = mass[index] + bentoWeight(index, n)
+  if (!n || !(w > 0)) return { tiles: [], height: 0, rows: 0 }
+  const gutter = Math.max(0, Math.min(gap, w * .06))
+  const ratio = items.map(photo => {
+    const value = photoRatio(photo)
+    return Number.isFinite(value) && value > 0 ? value : 1
+  })
+  const total = ratio.reduce((sum, value) => sum + value, 0)
+  const rowHeight = row => (w - gutter * (row.count - 1)) / row.sum
+  // 한 줄의 비율 합이 (남은 비율 ÷ 남은 줄)에 가까워지도록 사진을 담는다.
+  const split = rows => {
+    const bands = []
+    let start = 0, remaining = total
+    for (let row = 0; row < rows; row++) {
+      const left = rows - row
+      const available = n - start
+      if (left === 1) { bands.push({ start, count: available, sum: remaining }); break }
+      const target = remaining / left
+      const mean = available / left
+      const most = Math.min(available - left + 1, Math.ceil(mean * 1.45))
+      const least = Math.max(1, Math.min(Math.floor(mean * .6), most))
+      let best = null, sum = 0
+      for (let count = 1; count <= most; count++) {
+        sum += ratio[start + count - 1]
+        if (count < least) continue
+        const cost = Math.abs(Math.log(sum / target)) + Math.abs(count - mean) / mean * .08
+        if (!best || cost < best.cost) best = { cost, count, sum }
+      }
+      bands.push({ start, count: best.count, sum: best.sum })
+      start += best.count
+      remaining -= best.sum
+    }
+    return bands
   }
-  const mean = (from, to) => Math.exp((logAspect[to] - logAspect[from]) / Math.max(1, to - from))
-  // 칸이 너무 길쭉하거나(찢긴 띠) 너무 작아지면 벌점을 준다.
-  const score = (from, to, rectW, rectH) => {
-    if (rectW <= 0 || rectH <= 0) return Infinity
-    const aspect = rectW / rectH
-    const sliver = Math.max(0, Math.abs(Math.log(aspect)) - Math.log(1.8))
-    const small = Math.max(0, Math.log(.5) - Math.log(rectW * rectH / (cell * cell)))
-    const single = to - from === 1 ? 2 : 1
-    return (Math.abs(Math.log(mean(from, to) / aspect)) * Math.min(to - from, 2) * single
-      + sliver * 6 + small * 3) * (1 + .2 * Math.abs(Math.log(aspect)))
+  // 줄 나누는 자리를 동적 계획법으로 잡는다. 줄마다 (남은 비율 ÷ 남은 줄)만큼 담는
+  // 자리를 좁게 살펴보며, 줄 높이의 로그가 기준값에 가장 고르게 모이는 나눔을 고른다.
+  const balance = rows => {
+    const mean = n / rows
+    const most = Math.max(1, Math.ceil(mean * 1.7))
+    const least = Math.max(1, Math.floor(mean * .5))
+    const target = w / (total / rows)
+    const pre = new Float64Array(n + 1)
+    for (let i = 0; i < n; i++) pre[i + 1] = pre[i] + ratio[i]
+    const back = new Int32Array((rows + 1) * (n + 1)).fill(-1)
+    let prev = new Float64Array(n + 1).fill(Infinity)
+    prev[0] = 0
+    for (let row = 1; row <= rows; row++) {
+      const next = new Float64Array(n + 1).fill(Infinity)
+      for (let i = row; i <= n - (rows - row); i++) {
+        const from = Math.max(row - 1, i - most)
+        const until = Math.min(i - 1, i - least)
+        for (let j = from; j <= until; j++) {
+          if (prev[j] === Infinity) continue
+          const count = i - j
+          const height = (w - gutter * (count - 1)) / (pre[i] - pre[j])
+          const value = prev[j] + Math.log(height / target) ** 2
+          if (value < next[i]) { next[i] = value; back[row * (n + 1) + i] = j }
+        }
+      }
+      prev = next
+    }
+    const bands = []
+    let end = n
+    for (let row = rows; row > 0; row--) {
+      const start = back[row * (n + 1) + end]
+      if (start < 0 || start >= end) break
+      bands.unshift({ start, count: end - start, sum: pre[end] - pre[start] })
+      end = start
+    }
+    return bands.length === rows ? bands : split(rows)
   }
+
+  // 줄 수 후보: 기준 높이에 맞는 줄 수 주변을 살펴, 사진 판 높이가 기준에 가깝고
+  // 줄 높이가 고르게 나오는 쪽을 고른다.
+  const ideal = targetHeight > 0
+    ? Math.round(Math.sqrt(targetHeight * total / w))
+    : Math.round(Math.sqrt(n))
+  let best = null
+  for (let rows = Math.max(1, ideal - 3); rows <= Math.min(n, Math.max(1, ideal + 4)); rows++) {
+    const bands = split(rows)
+    if (bands.length !== rows || bands.some(band => !(band.count > 0))) continue
+    const heights = bands.map(rowHeight)
+    const meanHeight = heights.reduce((sum, value) => sum + value, 0) / heights.length
+    const variation = heights.reduce((sum, value) => sum + Math.abs(Math.log(value / meanHeight)), 0) / heights.length
+    const natural = heights.reduce((sum, value) => sum + value, 0) + gutter * (bands.length - 1)
+    const score = Math.abs(Math.log(natural / (targetHeight > 0 ? targetHeight : w))) + variation * 1.2
+    if (!best || score < best.score) best = { rows, score }
+  }
+  if (!best) return { tiles: [], height: 0, rows: 0 }
+  // 고른 줄 수로 나누는 자리를 동적 계획법으로 다시 잡는다. 줄 높이가 한 기준값에
+  // 가장 고르게 모이는 자리를 찾으므로, 위아래로 들쭉날쭉한 줄이 남지 않는다.
+  const bands = balance(best.rows)
   const tiles = []
-  const layer = (from, to, x, y, cw, ch) => {
-    const count = to - from, height = ch / count
-    for (let index = 0; index < count; index++)
-      tiles.push({ photo: items[from + index], x, y: y + index * height, w: cw, h: height, inset: true })
-  }
-  const divide = (from, to, x, y, cw, ch) => {
-    const count = to - from
-    if (count <= 0) return
-    if (count === 1) { tiles.push({ photo: items[from], x, y, w: cw, h: ch, inset: true }); return }
-    // 칸이 너무 작아 틈까지 빼고 나눌 수 없으면 같은 높이로 줄 세운다.
-    if (cw <= gutter + 1 || ch <= gutter + 1) return layer(from, to, x, y, cw, ch)
-    const span = mass[to] - mass[from], roomW = cw - gutter, roomH = ch - gutter
-    let best = null
-    for (let at = from + 1; at < to; at++) {
-      const share = (mass[at] - mass[from]) / span
-      // 면적으로 정한 몫을 기본으로 두고, 사진 비율이 원하는 몫 쪽으로 조금만
-      // 기울인다(많이 기울이면 한쪽에 사진이 몰려 칸 크기가 들쭉날쭉해진다).
-      // 사진 수가 적으면 면적보다 비율을 조금 더 존중해 칸을 사진 모양에 맞춘다.
-      const lean = n <= 12 ? .4 : 0
-      const blend = Math.log(ch * mean(from, at) / (roomW * share)) * lean
-      const blendDown = Math.log(cw / mean(from, at) / (roomH * share)) * lean
-      const left = Math.min(Math.max(roomW * share * Math.exp(blend), minSide), roomW - minSide)
-      const top = Math.min(Math.max(roomH * share * Math.exp(blendDown), minSide), roomH - minSide)
-      if (minSide < left && left < roomW - minSide) {
-        const cost = score(from, at, left, ch) + score(at, to, roomW - left, ch)
-        if (!best || cost < best.cost) best = { cost, across: false, at, size: left }
-      }
-      if (minSide < top && top < roomH - minSide) {
-        const cost = score(from, at, cw, top) + score(at, to, cw, roomH - top)
-        if (!best || cost < best.cost) best = { cost, across: true, at, size: top }
-      }
+  let y = 0
+  for (const band of bands) {
+    const height = rowHeight(band)
+    let x = 0
+    for (let i = band.start; i < band.start + band.count; i++) {
+      const width = ratio[i] * height
+      tiles.push({ photo: items[i], x, y, w: width, h: height, inset: true })
+      x += width + gutter
     }
-    if (!best) return layer(from, to, x, y, cw, ch)
-    if (best.across) {
-      divide(from, best.at, x, y, cw, best.size)
-      divide(best.at, to, x, y + best.size + gutter, cw, ch - best.size - gutter)
-    } else {
-      divide(from, best.at, x, y, best.size, ch)
-      divide(best.at, to, x + best.size + gutter, y, cw - best.size - gutter, ch)
-    }
+    y += height + gutter
   }
-  divide(0, n, 0, 0, w, h)
-  return tiles
+  return { tiles, height: y - gutter, rows: bands.length }
 }
 
 // 행 맞춤(rows)·열 맞춤(columns): 사진 비율로 줄을 나누고, 그 줄들을 캔버스
@@ -531,7 +562,7 @@ function layout(items, w, h, mode, gap = 0) {
   const inRect = (group, rect, vertical = false) => justified(group, rect.w, rect.h, vertical)
     .map(tile => ({...tile, x: tile.x + rect.x, y: tile.y + rect.y}))
   switch (mode) {
-    case 'grid': return bentoGrid(items, w, h, gap)
+    case 'grid': return pycasaGrid(items, w, gap, h).tiles
     case 'shape': {
       const shapeName = element('shape').value
       return shapeName === 'cross' ? crossGrid(items, w, h) : shapeGrid(items, w, h, shapeName)
@@ -2470,28 +2501,60 @@ function crossGrid(items, w, h) {
   return tiles.length ? tiles : grid(items, 0, 0, w, h)
 }
 
-function draw(canvas, maxSide, composition) {
+// 캔버스 기하: 작품 크기·제목 띠·스튜디오 매트를 정하고, 그리드에는 사진에 맞는
+// 자연 높이를 낸다. 미리보기와 저장이 같은 값을 쓰도록 둘 다 이 함수를 부른다.
+function canvasGeometry(mode, ordered, maxSide) {
   const [targetW, targetH] = element('size').value.split(',').map(Number)
   const scale = Math.min(1, maxSide / Math.max(targetW, targetH))
-  const w = canvas.width = Math.round(targetW * scale)
-  const h = canvas.height = Math.round(targetH * scale)
-  const ctx = canvas.getContext('2d')
+  const w = Math.round(targetW * scale)
+  const presetHeight = Math.round(targetH * scale)
+  // 글자 크기와 간격의 기준은 고른 작품 크기로 잡는다. 그리드의 자연 높이가 달라져도
+  // 제목 띠와 사진 사이 간격이 흔들리지 않는다.
+  const unit = Math.min(w, presetHeight)
+  const gap = Number(element('gap').value) * unit / 1080
   const titleStyle = element('title-style')?.value || 'quiet'
-  const title = titleStyle === 'none' ? '' : composition ? compositionTitle(composition) : element('title').value.trim()
+  const title = titleStyle === 'none' ? '' : element('title').value.trim()
   const subtitle = titleStyle === 'none' ? '' : element('subtitle').value.trim()
-  const mode = composition?.mode || element('layout').value
-  const unit = Math.min(w, h)
   const titlePlacement = element('title-placement').value
   const overlayTitle = titlePlacement === 'center'
   const poster = titleStyle === 'poster'
   const band = unit * ((title ? (poster ? .13 : .065) : 0) + (subtitle ? .04 : 0))
+  const studioMat = studioOf(backgroundMode)
+    ? Math.min(w, (overlayTitle ? presetHeight : presetHeight - band)) * .038 : 0
+  let h = presetHeight
+  let gridPlan = null
+  if (mode === 'grid' && ordered.length) {
+    // 그리드는 줄 높이의 합이 곧 사진 판의 높이다. 정해진 높이에 줄을 늘여 맞추지
+    // 않고, 사진 판에 캔버스 높이를 맞춘다(잘림도 남는 띠도 없이).
+    const areaW = w - studioMat * 2
+    const nominal = Math.max(unit * .5, (overlayTitle ? presetHeight : presetHeight - band) - studioMat * 2)
+    gridPlan = pycasaGrid(ordered, areaW, gap, nominal)
+    // 반올림으로 사진 판 아래가 잘리지 않도록 캔버스 높이는 올림한다(1px 미만 여유).
+    if (gridPlan.tiles.length) h = Math.ceil(gridPlan.height + studioMat * 2 + (overlayTitle ? 0 : band))
+  }
   const photoHeight = overlayTitle ? h : h - band
   const offsetY = !overlayTitle && titlePlacement === 'top' ? band : 0
-  const background = element('color').value
-  const ordered = element('sort').checked
+  const areaW = w - studioMat * 2, areaH = photoHeight - studioMat * 2
+  return { w, h, unit, gap, band, photoHeight, title, subtitle, titlePlacement, titleStyle,
+    overlayTitle, poster, studioMat, areaW, areaH, offsetY, gridPlan }
+}
+
+function orderedPhotos() {
+  return element('sort').checked
     ? [...photos].sort((a,b)=>(photoDateValue(a)?.date.getTime()??Infinity)-(photoDateValue(b)?.date.getTime()??Infinity))
     : PhotoEngine.arrange(photos, element('arrangement')?.value || 'color')
-  const gap = Number(element('gap').value) * unit / 1080
+}
+
+function draw(canvas, maxSide, composition) {
+  const mode = composition?.mode || element('layout').value
+  const ordered = orderedPhotos()
+  const geometry = canvasGeometry(mode, ordered, maxSide)
+  const { w, h, unit, gap, photoHeight, offsetY, areaW, areaH, studioMat, gridPlan } = geometry
+  const { title, subtitle, titlePlacement, titleStyle, poster, overlayTitle } = geometry
+  canvas.width = w
+  canvas.height = h
+  const ctx = canvas.getContext('2d')
+  const background = element('color').value
   const shade = element('shadow').checked
   const special = specialLayouts[mode]
   if (special) {
@@ -2509,10 +2572,8 @@ function draw(canvas, maxSide, composition) {
   // 스튜디오 배경을 골랐을 때는 사진을 아주 얇은 매트만큼 안으로 들여 배경의 조명과
   // 천 질감이 가장자리에서 보이게 한다(스튜디오 세트에 작품을 놓은 느낌).
   // 단색·투명 배경에서는 예전처럼 사진이 캔버스를 꽉 채운다.
-  const studioMat = studioOf(backgroundMode) ? Math.min(w, photoHeight) * .038 : 0
-  const areaW = w - studioMat * 2, areaH = photoHeight - studioMat * 2
   // Do not mask after assignment: every source photo must remain visible.
-  const tiles = layout(ordered, areaW, areaH, mode, gap)
+  const tiles = (gridPlan ? gridPlan.tiles : layout(ordered, areaW, areaH, mode, gap))
     .map(tile => studioMat ? {...tile, x: tile.x + studioMat, y: tile.y + studioMat} : tile)
   if (canvas === preview) previewTiles = tiles.map(tile => ({...tile, y: tile.y + offsetY}))
   // 모양 구도는 도형 윤곽으로 사진을 오려 낸다. 가장자리에 걸친 사진은 도형 선을
@@ -3726,7 +3787,9 @@ element('save').onclick = async () => {
   const output = document.createElement('canvas')
   const button = element('save')
   const status = element('save-status')
-  const [outputWidth, outputHeight] = element('size').value.split(',').map(Number)
+  // 저장 캔버스는 미리보기와 같은 기하로 크기를 잡는다(그리드는 사진에 맞춘 자연 높이).
+  const exportGeometry = canvasGeometry(element('layout').value, orderedPhotos(), Infinity)
+  const outputWidth = exportGeometry.w, outputHeight = exportGeometry.h
   const requests = exportResolutionRequests(previewTiles.map(tile => ({...tile})), outputWidth, outputHeight, preview.width, preview.height)
   const frozen = [document.querySelector('.desk'), element('library')].filter(Boolean).map(node => ({node, inert: node.inert}))
   const disabled = ['open-layouts', 'format', 'home', 'new-project', 'open-folder'].map(element).filter(Boolean).map(node => ({node, disabled: node.disabled}))
