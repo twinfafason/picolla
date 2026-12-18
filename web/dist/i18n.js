@@ -116,7 +116,7 @@
     '황금비율': 'Golden ratio',
     '육각 벌집': 'Honeycomb',
     '마름모 격자': 'Diamond lattice',
-    '방사형': 'Radial',
+    '한반도': 'Korea Map',
     '그리드': 'Grid',
     '행 맞춤': 'Rows',
     '열 맞춤': 'Columns',
@@ -299,6 +299,7 @@
     '이미지를 내려받거나 공유해서 간직하세요.':
       'Download or share the image to keep it.',
     '이미지 내려받기': 'Download image',
+    '파일명': 'Filename',
     '공유하기': 'Share',
     '사진 앱에 저장': 'Save to Photos',
     '기기에 파일로 저장': 'Save a file',

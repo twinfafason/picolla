@@ -1976,84 +1976,154 @@ function drawDiamond(ctx,w,h,ordered,source) {
   ctx.restore();return tiles
 }
 
-/* ── 방사형 — 중심에서 퍼지는 동심원 로제트 ──
-   중심 사진을 감싸는 첫 링부터 바깥 링으로 갈수록 원이 조금씩 작아지고, 링 위에
-   놓이는 원은 둘레에 꼭 맞는 개수만큼 고르게 배치한다. 같은 링의 원은 모두 같은
-   반지름을 쓰므로 서로 겹치지 않고, 링끼리도 사이가 벌어진다. */
-function mandalaPlan(count, gap = .16) {
-  // 사진 수를 링에 나눈다(바깥 링에 더 많이). 각 원은 링 둘레에 꼭 맞는 크기보다
-  // 크지 않게 잡고, 중심에서 바깥으로 갈수록 반지름을 줄여 조화롭게 작아진다.
-  const rc = 1
-  const shares = count < 1 ? []
-    : count <= 8 ? [count]
-    : count <= 40 ? [Math.max(2, Math.round(count * .3)), 0]
-    : [Math.max(2, Math.round(count * .18)), Math.max(3, Math.round(count * .3)), 0]
-  if (shares.length) shares[shares.length - 1] = count - shares.slice(0, -1).reduce((a, b) => a + b, 0)
-  const rings = []
-  let prevOrbit = rc, prevRadius = rc
-  for (let j = 0; j < shares.length; j++) {
-    const n = Math.max(1, shares[j])
-    let radius = j === 0 ? rc * .88 : prevRadius * .9
-    let orbit = j === 0 ? rc + radius + gap : prevOrbit + prevRadius + radius + gap
-    const fit = orbit * Math.sin(Math.PI / n) * .98
-    radius = Math.min(radius, fit)
-    orbit = j === 0 ? rc + radius + gap : prevOrbit + prevRadius + radius + gap
-    rings.push({ orbit, radius, count: n })
-    prevOrbit = orbit
-    prevRadius = radius
+/* ── 한반도 — 남북한 내륙과 제주도 윤곽 안에 사진을 채우는 구도 ──
+   순수 좌표 기반 내부 판별(ray casting)을 써서 브라우저와 테스트 환경 모두
+   동일한 윤곽과 타일 배치를 보장한다. */
+const KOREA_MAINLAND = [
+  [.24, .25], [.31, .20], [.38, .16], [.48, .12], [.58, .10], [.66, .08],
+  [.76, .03], [.84, .04], [.88, .09], [.84, .14], [.78, .19], [.71, .26],
+  [.65, .34], [.60, .39], [.58, .43], [.64, .48], [.71, .54], [.75, .62],
+  [.77, .68], [.81, .70], [.79, .74], [.76, .79], [.71, .81], [.64, .82],
+  [.58, .84], [.51, .85], [.44, .86], [.40, .82], [.38, .76], [.41, .71],
+  [.38, .66], [.34, .61], [.29, .57], [.35, .53], [.37, .50], [.30, .48],
+  [.22, .44], [.27, .39], [.29, .34], [.21, .29]
+]
+const KOREA_JEJU = [
+  [.32, .94], [.36, .918], [.42, .912], [.48, .92], [.52, .942],
+  [.49, .966], [.42, .974], [.35, .964]
+]
+
+function pointInPolygon(x, y, poly) {
+  let inside = false
+  for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
+    const xi = poly[i][0], yi = poly[i][1]
+    const xj = poly[j][0], yj = poly[j][1]
+    const hit = ((yi > y) !== (yj > y)) && (x < (xj - xi) * (y - yi) / ((yj - yi) || 1e-9) + xi)
+    if (hit) inside = !inside
   }
-  return rings
+  return inside
 }
 
-function drawMandala(ctx,w,h,ordered,source) {
-  const unit=Math.min(w,h)
-  ctx.save();paintStudioBackdrop(ctx,w,h,'#241C15')
-  const count=ordered.length,tiles=[]
-  const title=titlePlan(source,unit,unit*.072)
-  if(count){
-    const cx=w/2,cy=title.top+(h-title.top-title.bottom)/2
-    const maxR=Math.min(w*.465,(h-title.top-title.bottom)*.465)
-    const rings=mandalaPlan(Math.max(0,count-1))
-    const outer=rings.length?rings[rings.length-1].orbit+rings[rings.length-1].radius:1
-    const s=maxR/outer
-    const rc=s
-    const orbs=[]
-    orbs.push({photo:ordered[0],r:rc,x:cx,y:cy})
-    let index=1
-    rings.forEach((ring,ri)=>{
-      const n=ring.count
-      if(!n)return
-      const orbit=ring.orbit*s,r=ring.radius*s
-      const base=-Math.PI/2+(ri%2?Math.PI/n:0)
-      for(let j=0;j<n&&index<count;j++){
-        const angle=base+Math.PI*2*j/n
-        orbs.push({photo:ordered[index],r,x:cx+Math.cos(angle)*orbit,y:cy+Math.sin(angle)*orbit})
-        index++
+function inKorea(x, y, box) {
+  const nx = (x - box.x) / Math.max(1, box.w)
+  const ny = (y - box.y) / Math.max(1, box.h)
+  return pointInPolygon(nx, ny, KOREA_MAINLAND) || pointInPolygon(nx, ny, KOREA_JEJU)
+}
+
+function tracePoly(ctx, poly, box) {
+  poly.forEach(([px, py], i) => {
+    const x = box.x + px * box.w, y = box.y + py * box.h
+    if (i === 0) ctx.moveTo(x, y)
+    else ctx.lineTo(x, y)
+  })
+  ctx.closePath()
+}
+
+function koreaPath(ctx, box) {
+  ctx.beginPath()
+  tracePoly(ctx, KOREA_MAINLAND, box)
+  tracePoly(ctx, KOREA_JEJU, box)
+}
+
+function koreaBox(w, h, top, bottom) {
+  const availH = Math.max(20, h - top - bottom)
+  const padX = w * .06, padY = availH * .045
+  const maxW = Math.max(20, w - padX * 2)
+  const maxH = Math.max(20, availH - padY * 2)
+  const ratio = .72
+  let bw = maxH * ratio, bh = maxH
+  if (bw > maxW) { bw = maxW; bh = bw / ratio }
+  return { x: (w - bw) / 2, y: top + (availH - bh) / 2, w: bw, h: bh }
+}
+
+function koreaCells(box, n) {
+  if (n <= 0) return []
+  if (n === 1) return [{ x: box.x, y: box.y, w: box.w, h: box.h, hits: 25 }]
+  const ideal = Math.sqrt((box.w * box.h * .42) / n)
+  let best = null
+  for (const factor of [.55, .65, .74, .82, .9, .98, 1.08, 1.2]) {
+    const cols = Math.max(1, Math.round(box.w / Math.max(1, ideal * factor)))
+    const rows = Math.max(1, Math.round(box.h / Math.max(1, ideal * factor)))
+    const cw = box.w / cols, ch = box.h / rows
+    if (cw < 1 || ch < 1) continue
+    const cells = []
+    for (let row = 0; row < rows; row++) for (let col = 0; col < cols; col++) {
+      const x = box.x + col * cw, y = box.y + row * ch
+      let hits = 0
+      for (const t of [.1, .3, .5, .7, .9]) for (const u of [.1, .3, .5, .7, .9]) {
+        if (inKorea(x + cw * t, y + ch * u, box)) hits++
       }
-    })
-    for(const orb of orbs){
-      clipFill(ctx,orb.photo,orb.x-orb.r,orb.y-orb.r,orb.r*2,orb.r*2,c=>c.arc(orb.x,orb.y,orb.r,0,Math.PI*2))
-      tiles.push({photo:orb.photo,x:orb.x-orb.r,y:orb.y-orb.r,w:orb.r*2,h:orb.r*2})
+      if (hits > 0) cells.push({ x, y, w: cw, h: ch, hits })
     }
-    // 원 테두리는 사진을 모두 그린 뒤에 한 번에 그려야 이웃과 겹쳐도 깔끔하다.
+    if (cells.length < n) continue
+    const score = Math.abs(Math.log(cells.length / n))
+    if (!best || score < best.score) best = { cells, score }
+    if (best.score < .1) break
+  }
+  if (!best) {
+    const cols = Math.max(1, Math.min(n, Math.round(Math.sqrt(n * box.w / Math.max(1, box.h)))))
+    const rows = Math.max(1, Math.ceil(n / cols))
+    const cw = box.w / cols, ch = box.h / rows
+    const cells = []
+    for (let i = 0; i < n; i++) {
+      const col = i % cols, row = Math.floor(i / cols)
+      cells.push({ x: box.x + col * cw, y: box.y + row * ch, w: cw, h: ch, hits: 1 })
+    }
+    return cells
+  }
+  const cells = best.cells
+  let guard = 0
+  while (cells.length > n && guard++ < n * 6) {
+    const order = cells.map((cell, i) => i).sort((a, b) => cells[a].hits - cells[b].hits)
+    let merged = false
+    for (const index of order) { if (absorbCell(cells, index)) { merged = true; break } }
+    if (!merged) break
+  }
+  if (cells.length > n) cells.length = n
+  return cells
+}
+
+function drawKorea(ctx, w, h, ordered, source) {
+  const unit = Math.min(w, h)
+  ctx.save(); paintStudioBackdrop(ctx, w, h, '#1C1711')
+  const count = ordered.length, tiles = []
+  const title = titlePlan(source, unit, unit * .072)
+  if (count) {
+    const box = koreaBox(w, h, title.top, title.bottom)
+    const cells = koreaCells(box, count)
     ctx.save()
-    for(const orb of orbs){
-      ctx.beginPath();ctx.arc(orb.x,orb.y,orb.r,0,Math.PI*2)
-      ctx.strokeStyle='rgba(8,6,4,.38)';ctx.lineWidth=Math.max(.8,unit*.0009)*2;ctx.stroke()
-      ctx.strokeStyle='rgba(226,197,140,.30)';ctx.lineWidth=Math.max(.6,unit*.0007);ctx.stroke()
+    koreaPath(ctx, box)
+    ctx.fillStyle = 'rgba(24,19,14,.92)'
+    ctx.fill()
+    ctx.clip()
+    const line = Math.max(.6, unit * .0009)
+    for (let i = 0; i < count; i++) {
+      const c = cells[i], photo = ordered[i]
+      clipFill(ctx, photo, c.x, c.y, c.w, c.h, g => g.rect(c.x, c.y, c.w, c.h))
+      tiles.push({ photo, x: c.x, y: c.y, w: c.w, h: c.h })
     }
+    ctx.strokeStyle = 'rgba(18,14,10,.55)'
+    ctx.lineWidth = line
+    for (const c of cells) ctx.strokeRect(c.x, c.y, c.w, c.h)
     ctx.restore()
-    if(title.has){
-      if(title.center)paintCenterTitle(ctx,{x:0,y:0,w,h},title,unit)
-      else{
-        const band=title.placement==='top'
-          ?{x:0,y:0,w:w,h:title.top}
-          :{x:0,y:h-title.bottom,w:w,h:title.bottom}
-        paintTitleBand(ctx,band,title,unit,{ink:'#E5D3B3',subInk:'rgba(226,196,150,.74)',titleScale:.021,subScale:.014})
+    ctx.save()
+    koreaPath(ctx, box)
+    ctx.strokeStyle = 'rgba(226,197,140,.46)'
+    ctx.lineWidth = Math.max(1.2, unit * .002)
+    ctx.lineJoin = 'round'
+    ctx.stroke()
+    ctx.restore()
+    if (title.has) {
+      if (title.center) paintCenterTitle(ctx, { x: 0, y: 0, w, h }, title, unit)
+      else {
+        const band = title.placement === 'top'
+          ? { x: 0, y: 0, w, h: title.top }
+          : { x: 0, y: h - title.bottom, w, h: title.bottom }
+        paintTitleBand(ctx, band, title, unit, { ink: '#E5D3B3', subInk: 'rgba(226,196,150,.74)', titleScale: .021, subScale: .014 })
       }
     }
   }
-  ctx.restore();return tiles
+  ctx.restore(); return tiles
 }
 
 /* ── 아치 갤러리 — 상단이 둥근 아치 창으로 잘린 에디토리얼 사진들 ── */
@@ -2258,7 +2328,7 @@ const specialLayouts = {
   golden: drawGolden,
   honeycomb: drawHoneycomb,
   diamond: drawDiamond,
-  mandala: drawMandala,
+  korea: drawKorea,
   arch: drawArch,
   diptych: drawDiptych,
   timeline: drawTimeline,
@@ -3700,6 +3770,28 @@ document.ondrop = event => {
   addPhotos(files.length || folders.length ? files : event.dataTransfer.files, folders)
 }
 
+function defaultExportFilename(date = new Date()) {
+  const pad = v => String(v).padStart(2, '0')
+  return `picolla-${date.getFullYear()}${pad(date.getMonth() + 1)}${pad(date.getDate())}-${pad(date.getHours())}${pad(date.getMinutes())}`
+}
+function sanitizeExportFilename(raw, ext) {
+  const cleanExt = ext === 'jpg' ? 'jpg' : 'png'
+  let base = String(raw ?? '').trim()
+  base = base.replace(/\.(jpe?g|png)$/i, '').trim()
+  base = base.replace(/[\\/:*?"<>|\u0000-\u001f]+/g, '-').replace(/^\.+|\.+$/g, '').trim()
+  if (!base) base = defaultExportFilename()
+  return { base, name: `${base}.${cleanExt}` }
+}
+function syncExportFilename() {
+  const prepared = preparedExport
+  if (!prepared) return null
+  const next = sanitizeExportFilename(element('export-filename').value, prepared.ext)
+  if (prepared.file.name !== next.name) {
+    prepared.file = new File([prepared.blob], next.name, { type: prepared.type })
+  }
+  element('download-export').download = next.name
+  return next
+}
 function releaseExport() {
   const previous = preparedExport
   preparedExport = null
@@ -3707,11 +3799,18 @@ function releaseExport() {
   if (previous) setTimeout(() => URL.revokeObjectURL(previous.url), 60000)
 }
 element('export-dialog').addEventListener('close', releaseExport)
+element('export-filename').addEventListener('input', syncExportFilename)
+element('export-filename').addEventListener('change', () => {
+  const next = syncExportFilename()
+  if (next) element('export-filename').value = next.base
+})
+element('download-export').addEventListener('click', syncExportFilename)
 element('share-export').onclick = async () => {
   const prepared = preparedExport
   if (!prepared) return
+  syncExportFilename()
   try {
-    await navigator.share({ files: [prepared.file], title: 'PICOLLA' })
+    await navigator.share({ files: [prepared.file], title: prepared.file.name })
     element('export-note').textContent = '공유 메뉴에서 선택한 곳으로 보냈습니다.'
   } catch (error) {
     if (error.name !== 'AbortError') element('export-note').textContent = '공유를 열지 못했습니다. 이미지 다운로드를 이용해 주세요.'
@@ -3840,9 +3939,13 @@ element('save').onclick = async () => {
     if (run !== exportSequence) return
     if (!blob) throw new Error('이미지를 만들지 못했습니다.')
     releaseExport()
-    const file = new File([blob], 'PICOLLA.' + (format === 'jpeg' ? 'jpg' : 'png'), { type: blob.type })
+    const ext = format === 'jpeg' ? 'jpg' : 'png'
+    const baseName = defaultExportFilename()
+    element('export-filename').value = baseName
+    element('export-ext').textContent = '.' + ext
+    const file = new File([blob], `${baseName}.${ext}`, { type: blob.type })
     const url = URL.createObjectURL(blob)
-    preparedExport = {file, url}
+    preparedExport = {blob, type: blob.type, ext, file, url}
     const link = element('download-export')
     link.href = url
     link.download = file.name

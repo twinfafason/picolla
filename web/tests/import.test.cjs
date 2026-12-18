@@ -17,6 +17,7 @@ function harness({mobile = false, failEncoding = false, offscreen = false} = {})
   let blobID = 0
   let fetchCalls = 0
   let shareCalls = 0
+  const sharedPayloads = []
   const rendered = []
   class Node {
     constructor(id = '') { this.id=id; this.value=''; this.files=[]; this.dataset={}; this.hidden=false; this.open=false; this.inert=false; this.disabled=false; this.handlers={}; this.classList={add(){},remove(){}} }
@@ -68,20 +69,20 @@ function harness({mobile = false, failEncoding = false, offscreen = false} = {})
     requestAnimationFrame: callback=>setTimeout(callback,0),
     URL:{createObjectURL(value){const key=`blob:test-${++blobID}`;blobs.set(key,value);return key},revokeObjectURL(value){revoked.add(value)}},
     document:{createElement:name=>name==='canvas' ? new Canvas() : new Node(),body:new Node('body'),querySelector:selector=>element(selector)},
-    navigator:{canShare:()=>true,share:async()=>{shareCalls++}},
+    navigator:{canShare:()=>true,share:async(data)=>{shareCalls++;sharedPayloads.push(data)}},
     window:{matchMedia:()=>({matches:mobile}),addEventListener(){}},
     element, preview:{width:1200,height:800}, photos:[], loading:false, view:'welcome', exampleProject:false, projectName:'', selectedPhoto:undefined, lastRemoved:undefined, previewTiles:[],
     history:[['initial']],position:0,
     refresh(){}, hideLoupe(){},selectPhoto(){},restore(){},updateHistory(){},showPhotos(){},showFolders(){},commit(){},
     showStatus(text){element('status').textContent=text},
-    enterEditor(){context.view='editor'}, compositionTitle:()=>'', draw(canvas){rendered.push(context.photos.map(photo=>({img:photo.img,width:photo.img.width,height:photo.img.height})));canvas.width=1800;canvas.height=1200},
+    enterEditor(){context.view='editor'}, compositionTitle:()=>'', canvasGeometry:()=>({w:1800,h:1200}), orderedPhotos:()=>context.photos, draw(canvas){rendered.push(context.photos.map(photo=>({img:photo.img,width:photo.img.width,height:photo.img.height})));canvas.width=1800;canvas.height=1200},
     readExifDate:async()=>null,
     isImage: file=>file.type?.startsWith('image/'),
     scanDroppedFolder:async function*(){},
     fetch:async()=>{fetchCalls++;return {ok:true,blob:async()=>new Blob(['sample'],{type:'image/jpeg'})}}
   })
   vm.runInContext(block,context)
-  return {context,element,nodes,blobs,revoked,appended,rendered,bitmaps,eval:code=>vm.runInContext(code,context),get fetchCalls(){return fetchCalls},get shareCalls(){return shareCalls}}
+  return {context,element,nodes,blobs,revoked,appended,rendered,bitmaps,sharedPayloads,eval:code=>vm.runInContext(code,context),get fetchCalls(){return fetchCalls},get shareCalls(){return shareCalls}}
 }
 const file = (name, extras={}) => Object.assign(new File(['original'],name,{type:'image/jpeg',lastModified:1}),{width:2400,height:1600,webkitRelativePath:'',...extras})
 const tick = ms=>new Promise(resolve=>setTimeout(resolve,ms))
@@ -192,12 +193,31 @@ test('export prepares a file and waits for an explicit share or download action'
   await h.context.addPhotos([file('mine.jpg')])
   await h.element('save').onclick()
   assert.equal(h.element('export-dialog').open,true)
-  assert.equal(h.element('download-export').download,'PICOLLA.png')
+  assert.match(h.element('download-export').download,/^picolla-\d{8}-\d{4}\.png$/)
+  assert.match(h.element('export-filename').value,/^picolla-\d{8}-\d{4}$/)
+  assert.equal(h.element('export-ext').textContent,'.png')
   assert.match(h.element('download-export').href,/^blob:/)
   assert.equal(h.shareCalls,0)
   assert.equal(h.element('share-export').hidden,false)
   await h.element('share-export').onclick()
   assert.equal(h.shareCalls,1)
+  assert.equal(h.sharedPayloads[0].files[0].name, h.element('download-export').download)
+  h.element('export-dialog').close()
+})
+
+test('custom export filename preserves format extension and flows to navigator.share', async()=>{
+  const h=harness()
+  h.element('format').value='jpeg'
+  await h.context.addPhotos([file('mine.jpg')])
+  await h.element('save').onclick()
+  assert.match(h.element('download-export').download,/^picolla-\d{8}-\d{4}\.jpg$/)
+  h.element('export-filename').value='제주:여행/2026.png'
+  h.element('export-filename').dispatch('input')
+  assert.equal(h.element('download-export').download,'제주-여행-2026.jpg')
+  await h.element('share-export').onclick()
+  assert.equal(h.shareCalls,1)
+  assert.equal(h.sharedPayloads[0].files[0].name,'제주-여행-2026.jpg')
+  assert.equal(h.sharedPayloads[0].title,'제주-여행-2026.jpg')
   h.element('export-dialog').close()
 })
 
