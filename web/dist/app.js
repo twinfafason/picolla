@@ -3685,6 +3685,17 @@ async function loadSamples() {
   }))
   await addPhotos([], [{name:'예시 사진 20장', scan, sample:true}], true)
 }
+/* 한반도는 세로로 긴 모양이라 가로 프레임에서는 축소돼 보인다.
+   구도를 고르는 순간에만 세로 고화질 크기를 기본으로 맞추고,
+   그 뒤 사용자가 크기를 직접 바꾸면 그 선택을 그대로 존중한다. */
+function applyKoreaPortraitDefault() {
+  if (element('layout').value !== 'korea') return
+  const size = element('size')
+  const [w, h] = size.value.split(',').map(Number)
+  if (w < h) return
+  size.value = '2700,3600'
+}
+
 window.picollaStartWithLayout = async ({ mode, shape, letter } = {}) => {
   if (loading || !mode) return
   if (!photos.length) await loadSamples()
@@ -4089,17 +4100,6 @@ function syncTiles() {
 if (element('backdrop')) element('backdrop').onchange = () => {
   backgroundMode = studioOf(element('backdrop').value) || element('backdrop').value
   commit()
-}
-
-/* 한반도는 세로로 긴 모양이라 가로 프레임에서는 축소돼 보인다.
-   구도를 고르는 순간에만 세로 고화질 크기를 기본으로 맞추고,
-   그 뒤 사용자가 크기를 직접 바꾸면 그 선택을 그대로 존중한다. */
-function applyKoreaPortraitDefault() {
-  if (element('layout').value !== 'korea') return
-  const size = element('size')
-  const [w, h] = size.value.split(',').map(Number)
-  if (w < h) return
-  size.value = '2700,3600'
 }
 
 const settings = ['feature-lead', 'title-style', 'arrangement', 'layout', 'size', 'shape', 'letter', 'title', 'subtitle', 'title-placement', 'filter', 'color', 'date', 'gap', 'shadow', 'sort', 'format']
