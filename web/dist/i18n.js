@@ -227,6 +227,7 @@
     '스토리': 'Story',
     '정사각': 'Square',
     '고화질 공유 · 3600px': 'High quality · 3600px',
+    '세로 고화질 · 3600px': 'Portrait high quality · 3600px',
     '고화질 확대 · 4800px': 'Large · 4800px',
     '큰 작품 · 6000px': 'Oversize · 6000px',
     '사진 인화 · 1800px': 'Photo print · 1800px',

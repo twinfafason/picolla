@@ -1992,6 +1992,9 @@ const KOREA_JEJU = [
   [.32, .94], [.36, .918], [.42, .912], [.48, .92], [.52, .942],
   [.49, .966], [.42, .974], [.35, .964]
 ]
+/* 윤곽 좌표가 차지하는 실제 범위. 상자 전체가 아니라 이 범위를 상자에
+   꽉 맞춰야 한반도가 프레임 안에서 축소돼 보이지 않는다. */
+const KOREA_BBOX = { minX: .21, maxX: .88, minY: .03, maxY: .974 }
 
 function pointInPolygon(x, y, poly) {
   let inside = false
@@ -2005,14 +2008,15 @@ function pointInPolygon(x, y, poly) {
 }
 
 function inKorea(x, y, box) {
-  const nx = (x - box.x) / Math.max(1, box.w)
-  const ny = (y - box.y) / Math.max(1, box.h)
+  const nx = KOREA_BBOX.minX + (x - box.x) / Math.max(1, box.w) * (KOREA_BBOX.maxX - KOREA_BBOX.minX)
+  const ny = KOREA_BBOX.minY + (y - box.y) / Math.max(1, box.h) * (KOREA_BBOX.maxY - KOREA_BBOX.minY)
   return pointInPolygon(nx, ny, KOREA_MAINLAND) || pointInPolygon(nx, ny, KOREA_JEJU)
 }
 
 function tracePoly(ctx, poly, box) {
   poly.forEach(([px, py], i) => {
-    const x = box.x + px * box.w, y = box.y + py * box.h
+    const x = box.x + (px - KOREA_BBOX.minX) / (KOREA_BBOX.maxX - KOREA_BBOX.minX) * box.w
+    const y = box.y + (py - KOREA_BBOX.minY) / (KOREA_BBOX.maxY - KOREA_BBOX.minY) * box.h
     if (i === 0) ctx.moveTo(x, y)
     else ctx.lineTo(x, y)
   })
@@ -2027,10 +2031,12 @@ function koreaPath(ctx, box) {
 
 function koreaBox(w, h, top, bottom) {
   const availH = Math.max(20, h - top - bottom)
-  const padX = w * .06, padY = availH * .045
+  const padX = w * .03, padY = availH * .02
   const maxW = Math.max(20, w - padX * 2)
   const maxH = Math.max(20, availH - padY * 2)
-  const ratio = .72
+  /* 윤곽 범위를 상자에 맞춘 뒤의 가로:세로. 기존 윤곽 비율을 거의
+     그대로 유지하면서 세로 프레임 높이를 최대한 쓴다. */
+  const ratio = .56
   let bw = maxH * ratio, bh = maxH
   if (bw > maxW) { bw = maxW; bh = bw / ratio }
   return { x: (w - bw) / 2, y: top + (availH - bh) / 2, w: bw, h: bh }
@@ -2039,7 +2045,7 @@ function koreaBox(w, h, top, bottom) {
 function koreaCells(box, n) {
   if (n <= 0) return []
   if (n === 1) return [{ x: box.x, y: box.y, w: box.w, h: box.h, hits: 25 }]
-  const ideal = Math.sqrt((box.w * box.h * .42) / n)
+  const ideal = Math.sqrt((box.w * box.h * .55) / n)
   let best = null
   for (const factor of [.55, .65, .74, .82, .9, .98, 1.08, 1.2]) {
     const cols = Math.max(1, Math.round(box.w / Math.max(1, ideal * factor)))
@@ -2921,6 +2927,7 @@ function openLayoutChooser() {
     button.append(art, name, note)
     button.onclick = () => {
       element('layout').value = composition.mode
+      applyKoreaPortraitDefault()
       dialog.close()
       commit()
       revealCanvas()
@@ -3678,11 +3685,23 @@ async function loadSamples() {
   }))
   await addPhotos([], [{name:'예시 사진 20장', scan, sample:true}], true)
 }
+/* 한반도는 세로로 긴 모양이라 가로 프레임에서는 축소돼 보인다.
+   구도를 고르는 순간에만 세로 고화질 크기를 기본으로 맞추고,
+   그 뒤 사용자가 크기를 직접 바꾸면 그 선택을 그대로 존중한다. */
+function applyKoreaPortraitDefault() {
+  if (element('layout').value !== 'korea') return
+  const size = element('size')
+  const [w, h] = size.value.split(',').map(Number)
+  if (w < h) return
+  size.value = '2700,3600'
+}
+
 window.picollaStartWithLayout = async ({ mode, shape, letter } = {}) => {
   if (loading || !mode) return
   if (!photos.length) await loadSamples()
   if (!photos.length) return
   element('layout').value = mode
+  applyKoreaPortraitDefault()
   if (mode === 'shape') {
     element('shape').value = shape || 'heart'
     if (letter) element('letter').value = letter
@@ -4118,6 +4137,7 @@ function restore(state) {
 for (const id of settings) {
   element(id).addEventListener('input', () => {
     if (id === 'color') backgroundMode = 'color'
+    if (id === 'layout') applyKoreaPortraitDefault()
     refresh()
     if (id === 'layout') revealCanvas()
   })
