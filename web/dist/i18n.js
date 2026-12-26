@@ -303,6 +303,11 @@
     '공유하기': 'Share',
     '사진 앱에 저장': 'Save to Photos',
     '기기에 파일로 저장': 'Save a file',
+    '이미지 열어 길게 눌러 저장': 'Open image, then long-press to save',
+    '이미지를 새 화면에 열면 길게 눌러 ‘사진에 저장’을 고를 수 있어요.':
+      'Open the image, then press and hold it and choose “Save to Photos”.',
+    '공유를 열지 못했습니다. 아래 미리보기 이미지를 길게 눌러 ‘사진에 저장’을 고르거나, 이미지 다운로드를 이용해 주세요.':
+      'Could not open sharing. Press and hold the preview below and choose “Save to Photos”, or download the image instead.',
     '‘사진 앱에 저장’을 누르면 공유 시트가 열립니다.': 'Tap “Save to Photos” to open the share sheet.',
     '아이폰에서는 ‘사진 앱에 저장’을 누른 뒤 공유 시트에서 ‘이미지 저장’을 고르세요. 미리보기 이미지를 길게 눌러 ‘사진에 저장’을 골라도 됩니다.':
       'On iPhone, tap “Save to Photos” and choose “Save image” in the share sheet. You can also press and hold the preview and choose “Save to Photos”.',

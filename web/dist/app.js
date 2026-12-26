@@ -3789,7 +3789,9 @@ function syncExportFilename() {
   if (prepared.file.name !== next.name) {
     prepared.file = new File([prepared.blob], next.name, { type: prepared.type })
   }
-  element('download-export').download = next.name
+  const link = element('download-export')
+  if (link.dataset.openOnly) link.removeAttribute('download')
+  else link.download = next.name
   return next
 }
 function releaseExport() {
@@ -3805,16 +3807,22 @@ element('export-filename').addEventListener('change', () => {
   if (next) element('export-filename').value = next.base
 })
 element('download-export').addEventListener('click', syncExportFilename)
-element('share-export').onclick = async () => {
+element('share-export').onclick = () => {
   const prepared = preparedExport
   if (!prepared) return
   syncExportFilename()
-  try {
-    await navigator.share({ files: [prepared.file], title: prepared.file.name })
-    element('export-note').textContent = '공유 메뉴에서 선택한 곳으로 보냈습니다.'
-  } catch (error) {
-    if (error.name !== 'AbortError') element('export-note').textContent = '공유를 열지 못했습니다. 이미지 다운로드를 이용해 주세요.'
-  }
+  // 아이폰 공유 시트는 탭 제스처 안에서 바로 불러야 열린다. await 뒤로 미루지 않고
+  // 파일만 넘긴다. title을 함께 넘기면 시트에서 '이미지 저장'이 빠지는 기기가 있다.
+  let sharing
+  try { sharing = navigator.share({ files: [prepared.file] }) }
+  catch (error) { sharing = Promise.reject(error) }
+  sharing.then(() => {
+    element('export-note').textContent = tr('공유 메뉴에서 선택한 곳으로 보냈습니다.')
+  }, error => {
+    if (error.name === 'AbortError') return
+    element('export-note').textContent = tr('공유를 열지 못했습니다. 아래 미리보기 이미지를 길게 눌러 ‘사진에 저장’을 고르거나, 이미지 다운로드를 이용해 주세요.')
+    element('export-preview').scrollIntoView?.({ block: 'center' })
+  })
 }
 function exportResolutionRequests(tiles, outputWidth, outputHeight, previewWidth, previewHeight) {
   const requests = new Map()
@@ -3954,15 +3962,36 @@ element('save').onclick = async () => {
     image.hidden = false
     const share = element('share-export')
     const touch = window.matchMedia('(hover: none), (pointer: coarse)').matches
+    const appleTouch = /iPhone|iPad|iPod/.test(navigator.userAgent || '')
+      || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)
     let canShare = false
     try { canShare = Boolean(navigator.share && navigator.canShare && navigator.canShare({ files: [file] })) } catch {}
+    if (!canShare && navigator.share && navigator.canShare) {
+      // 완성 파일이 커서 canShare가 거짓이어도, 파일 공유 자체가 되는 기기에서는
+      // 단추를 숨기지 않는다. 탭에서 시도하고, 실패하면 길게 눌러 저장으로 안내한다.
+      try { canShare = navigator.canShare({ files: [new File(['.'], 'picolla.jpg', { type: 'image/jpeg' })] }) } catch {}
+    }
     // 아이폰·안드로이드에서는 공유 시트로 바로 사진 앱에 넣는 길을 첫 단추로 둔다.
     share.hidden = !canShare
+    delete link.dataset.openOnly
+    link.removeAttribute('target')
+    link.removeAttribute('rel')
     if (canShare) {
       share.textContent = tr('사진 앱에 저장')
       share.className = 'primary'
       link.className = 'secondary'
       link.textContent = tr('기기에 파일로 저장')
+    } else if (appleTouch) {
+      // 파일 공유가 안 되는 아이폰 브라우저(인앱 브라우저 등)에서는 download가
+      // 사진첩이 아닌 파일 앱으로만 간다. 이미지를 새 화면으로 열어
+      // 길게 눌러 사진첩에 저장하는 길을 연다.
+      share.className = 'primary'
+      link.className = 'primary'
+      link.dataset.openOnly = '1'
+      link.removeAttribute('download')
+      link.target = '_blank'
+      link.rel = 'noopener'
+      link.textContent = tr('이미지 열어 길게 눌러 저장')
     } else {
       share.className = 'primary'
       link.className = 'primary'
@@ -3972,7 +4001,9 @@ element('save').onclick = async () => {
     if (hint) hint.hidden = !(canShare || touch)
     element('export-note').textContent = canShare
       ? tr('‘사진 앱에 저장’을 누르면 공유 시트가 열립니다.')
-      : tr('이미지 내려받기를 눌러 저장하세요. 사진이 새 화면에 열리면 이미지를 길게 눌러 저장할 수 있어요.')
+      : appleTouch
+        ? tr('이미지를 새 화면에 열면 길게 눌러 ‘사진에 저장’을 고를 수 있어요.')
+        : tr('이미지 내려받기를 눌러 저장하세요. 사진이 새 화면에 열리면 이미지를 길게 눌러 저장할 수 있어요.')
     status.textContent = tr('완성된 한 장이 준비됐습니다. 저장 방법을 고르세요.')
     element('export-dialog').showModal()
   } catch {

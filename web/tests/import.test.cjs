@@ -217,7 +217,8 @@ test('custom export filename preserves format extension and flows to navigator.s
   await h.element('share-export').onclick()
   assert.equal(h.shareCalls,1)
   assert.equal(h.sharedPayloads[0].files[0].name,'제주-여행-2026.jpg')
-  assert.equal(h.sharedPayloads[0].title,'제주-여행-2026.jpg')
+  // 파일만 넘긴다. title을 함께 넘기면 아이폰 공유 시트에서 '이미지 저장'이 빠질 수 있다.
+  assert.equal(h.sharedPayloads[0].title,undefined)
   h.element('export-dialog').close()
 })
 
